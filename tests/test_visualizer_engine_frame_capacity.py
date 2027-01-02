@@ -363,12 +363,12 @@ def test_real_hidden_activation_joins_writer_before_remapping_and_keeps_one_mail
         mailbox = owner._worker.mailbox
         old_name, wake = mailbox.mapping_name, mailbox._wake_thread
         inputs = offline_activation_request('extruded_bubble', 0, None, _settings('extruded_bubble', True))
-        request = owner.request_preset_change if initial_mode == 'extruded_bubble' else owner.request_mode_change
+        request = owner.mode_change.request_preset if initial_mode == 'extruded_bubble' else owner.mode_change.request_mode
         assert request('extruded_bubble', **inputs)
         for step in range(100):
             clock[0] = .05*(step+1)
             _pump(rig, .01)
-            if mailbox.mapping_name != old_name and owner._worker_commit is None:
+            if mailbox.mapping_name != old_name and not owner.mode_change._is_sent:
                 break
         assert owner.controller.mode_id == 'extruded_bubble'
         assert len(joined) == 1 and owner._worker.mailbox is mailbox and mailbox._wake_thread is wake
@@ -410,7 +410,7 @@ def test_capacity_violation_fails_closed_without_recovery_or_in_process_fallback
         with pytest.raises(FrameCapacityError):
             session._paced_step(0.)
         _pump(rig, .2)
-        assert owner._mode_transition_phase == 'failed' and not attempts
+        assert owner.mode_change.phase == 'failed' and not attempts
         assert 'actual_bytes=' in caplog.text and 'capacity_bytes=' in caplog.text
     finally:
         rig.close()

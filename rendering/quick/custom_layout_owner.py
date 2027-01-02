@@ -772,7 +772,7 @@ class QuickCustomLayoutOwner:
         if owner is not None and not (owner.is_settled or closing or owner.returning):
             logger.warning(
                 "[CUSTOM_LAYOUT] Refused Cancel during Visualizer activation "
-                "phase=%s; session remains active", owner._mode_transition_phase,
+                "phase=%s; session remains active", owner.mode_change.phase,
             )
             return False
         restore_error: Exception | None = None
@@ -891,7 +891,7 @@ class QuickCustomLayoutOwner:
         if owner is not None and not (owner.is_settled or owner.returning):
             logger.warning(
                 "[CUSTOM_LAYOUT] Refused Save during Visualizer activation "
-                "phase=%s; Edit session and Settings remain intact", owner._mode_transition_phase,
+                "phase=%s; Edit session and Settings remain intact", owner.mode_change.phase,
             )
             return False
         live_visualizer = next(

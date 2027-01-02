@@ -313,17 +313,20 @@ def input_controller_double(**overrides: Any) -> SimpleNamespace:
 def visualizer_owner_double(controller: Any, *, started: bool = True, retired: bool = False,
                             **members: Any) -> SimpleNamespace:
     """The read surface of a live ``QuickDisplayVisualizerOwner``, awake whatever plays (Idle); every name must exist on
-    the real class, or on its ``full_display`` or its ``place``, where it goes then."""
+    the real class, or on its ``full_display``, its ``place`` or its ``mode_change``, where it goes then."""
     from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
     from widgets.spotify_visualizer.visualizer_full_display import VisualizerFullDisplay
+    from widgets.spotify_visualizer.visualizer_mode_change import VisualizerModeChange
     from widgets.spotify_visualizer.visualizer_place import VisualizerPlace
 
     wide = {name: members.pop(name) for name in tuple(members) if hasattr(VisualizerFullDisplay, name)}
     placed = {name: members.pop(name) for name in tuple(members) if hasattr(VisualizerPlace, name)}
+    changing = {name: members.pop(name) for name in tuple(members) if hasattr(VisualizerModeChange, name)}
     surface = {"controller": controller, "is_started": bool(started), "is_retired": bool(retired),
                "stir": lambda: None, "keep_awake": lambda _who, _on: None, "returning": False, "is_settled": True,
                "when_awake": lambda _callback: False, "full_display": SimpleNamespace(**wide),
-               "place": SimpleNamespace(older_entry=None, **placed), **members}
+               "place": SimpleNamespace(older_entry=None, **placed),
+               "mode_change": SimpleNamespace(phase="idle", **changing), **members}
     unknown = sorted(name for name in surface if not hasattr(QuickDisplayVisualizerOwner, name))
     if unknown:
         raise AttributeError(f"QuickDisplayVisualizerOwner has no {', '.join(unknown)}")
@@ -347,6 +350,19 @@ def bare_visualizer_owner(controller: Any = None, **state: Any) -> Any:
     for name, value in state.items():
         setattr(owner, name, value)
     return owner
+
+
+def visualizer_request(owner: Any, phase: str, target: str, *, kind: str = "mode", inputs: Any = None,
+                       on_complete: Any = None, **state: Any) -> Any:
+    """A change of ``owner``'s mode or preset as far on its way as ``phase``, without the click and the frames that
+    lead there: its record, with ``state`` (the record's own names) as a test needs it."""
+    from widgets.spotify_visualizer.visualizer_mode_change import _Request
+
+    request = owner.mode_change._request = _Request(kind, target, {} if inputs is None else inputs, on_complete)
+    owner.mode_change.phase = phase
+    for name, value in state.items():
+        setattr(request, name, value)                 # slots: an unknown name raises
+    return request
 
 
 def visualizer_host_double(**members: Any) -> SimpleNamespace:
@@ -432,4 +448,5 @@ __all__ = [
     "scene_controller_double",
     "visualizer_host_double",
     "visualizer_owner_double",
+    "visualizer_request",
 ]

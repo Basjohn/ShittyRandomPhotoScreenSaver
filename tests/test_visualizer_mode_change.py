@@ -27,15 +27,15 @@ PATHS = [pytest.param(True, id="engine-process"), pytest.param(False, id="in-pro
 
 
 def _phase(owner) -> str:
-    return owner._mode_transition_phase
+    return owner.mode_change.phase
 
 
 def _unanswered(owner) -> bool:
-    return owner._worker_commit is not None
+    return owner.mode_change._is_sent
 
 
 def _is_open(owner) -> bool:
-    return owner.is_change_requested
+    return owner.mode_change.is_requested
 
 
 class _Run:
@@ -73,7 +73,7 @@ class _Run:
 
     def ask(self, target: str) -> bool:
         owner = self.owner
-        ask = owner.request_preset_change if target == owner.controller.mode_id else owner.request_mode_change
+        ask = owner.mode_change.request_preset if target == owner.controller.mode_id else owner.mode_change.request_mode
         return ask(target, **gate.activation_inputs(self.rig.widgets, target), on_complete=self.done.append)
 
     def ask_and_stop_in(self, stage: str, target: str) -> None:
@@ -299,13 +299,14 @@ def test_a_finished_change_leaves_no_deadline(qt_app, run, monkeypatch, end):
     """Spec, AC-10: cancel, never only fence. The deadline of a change that was over stayed for the rest of its six
     seconds."""
     from core.threading.manager import ThreadManager
+    from widgets.spotify_visualizer.visualizer_mode_change import VisualizerModeChange
 
     armed: list = []
     single_shot = ThreadManager.single_shot
 
     def counting(delay_ms, func, *args, **kwargs):
         handle = single_shot(delay_ms, func, *args, **kwargs)
-        if func.__name__ == "_on_transition_deadline":
+        if getattr(func, "__func__", None) is VisualizerModeChange._on_deadline:
             armed.append(handle)
         return handle
 

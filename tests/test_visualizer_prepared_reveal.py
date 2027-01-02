@@ -44,15 +44,12 @@ def _owner(clock, item):
     owner._transition_clock = lambda: clock.now
     owner._transition_half_duration_s = 0.25
     owner._controller = SimpleNamespace(
-        playing=True, mode_id="shockwave_grid",
+        playing=True, mode_id="shockwave_grid", render_identity=None,
         logical_tick_state=SimpleNamespace(_waiting_for_fresh_engine_frame=False))
     owner._host = SimpleNamespace(visualizer_item=item)
-    owner._mode_transition_phase = "waiting_target"
-    owner._mode_transition_started_at = 0.0
-    owner._mode_transition_fade = 0.0
-    owner._preparing_activation = ("shockwave_grid", 7)
-    owner._waiting_target_since = clock.now
-    owner._pending_mode_activation = None
+    owner._render_identity = SimpleNamespace(mode_id="shockwave_grid", activation_id=7)
+    owner.mode_change.await_target(clock.now)
+    owner.mode_change._unprepared = (0, clock.now)
     return owner
 
 
@@ -62,25 +59,25 @@ def test_the_reveal_waits_for_the_prepared_renderer():
     for _ in range(5):
         clock.now += 0.05
         owner.sync_present()
-        assert owner._mode_transition_phase == "waiting_target" and owner._mode_transition_fade == 0.0
+        assert owner.mode_change.phase == "waiting_target" and owner.mode_change.fade == 0.0
     assert item.asked[-1] == ("shockwave_grid", 7)
     item.prepared = True
     clock.now += 0.05
     owner.sync_present()
-    assert owner._mode_transition_phase == "fading_in" and owner._preparing_activation is None
+    assert owner.mode_change.phase == "fading_in" and owner.mode_change._unprepared is None
 
 
 def test_the_reveal_proceeds_at_the_deadline():
-    from widgets.spotify_visualizer.quick_display_visualizer_owner import _PREPARED_REVEAL_DEADLINE_S
+    from widgets.spotify_visualizer.visualizer_mode_change import PREPARED_REVEAL_DEADLINE_S
 
     clock, item = SimpleNamespace(now=5.0), _Item()
     owner = _owner(clock, item)
-    clock.now += _PREPARED_REVEAL_DEADLINE_S - 0.01
+    clock.now += PREPARED_REVEAL_DEADLINE_S - 0.01
     owner.sync_present()
-    assert owner._mode_transition_phase == "waiting_target"
+    assert owner.mode_change.phase == "waiting_target"
     clock.now += 0.02
     owner.sync_present()
-    assert owner._mode_transition_phase == "fading_in"
+    assert owner.mode_change.phase == "fading_in"
 
 
 def test_a_long_preparation_unit_does_not_reveal_the_target_into_its_remaining_compiles():
@@ -88,29 +85,29 @@ def test_a_long_preparation_unit_does_not_reveal_the_target_into_its_remaining_c
     # When the GUI resumed, the commit-based bound had long passed and the target was revealed with every other
     # program still to compile on visible frames. The bound runs from the last completed unit: while units keep
     # completing the target stays hidden; only a window with no progress reveals it anyway.
-    from widgets.spotify_visualizer.quick_display_visualizer_owner import _PREPARED_REVEAL_DEADLINE_S
+    from widgets.spotify_visualizer.visualizer_mode_change import PREPARED_REVEAL_DEADLINE_S
 
     clock, item = SimpleNamespace(now=5.0), _Item()
     owner = _owner(clock, item)
     clock.now += 6.9                                       # the GUI was held for the whole link
     item.progress = 1                                      # which the render thread then completed
     owner.sync_present()
-    assert owner._mode_transition_phase == "waiting_target"
+    assert owner.mode_change.phase == "waiting_target"
     for _ in range(5):                                     # the rest of the units, spaced frames apart
         clock.now += 0.1
         item.progress += 1
         owner.sync_present()
-        assert owner._mode_transition_phase == "waiting_target"
-    clock.now += _PREPARED_REVEAL_DEADLINE_S + 0.01        # then silence for the whole bound: reveal anyway
+        assert owner.mode_change.phase == "waiting_target"
+    clock.now += PREPARED_REVEAL_DEADLINE_S + 0.01        # then silence for the whole bound: reveal anyway
     owner.sync_present()
-    assert owner._mode_transition_phase == "fading_in"
+    assert owner.mode_change.phase == "fading_in"
 
 
 def test_a_unit_priming_off_the_render_thread_holds_the_reveal_while_it_runs():
     # Step 6 (ABI 59): a cold compile now runs on the native core's job thread for seconds while the GUI stays live and
     # no unit completes. The bound counts the running prime as progress: the target stays hidden for as long as it
     # runs, and the bound runs again from the prime's end (silence after it reveals anyway).
-    from widgets.spotify_visualizer.quick_display_visualizer_owner import _PREPARED_REVEAL_DEADLINE_S
+    from widgets.spotify_visualizer.visualizer_mode_change import PREPARED_REVEAL_DEADLINE_S
 
     clock, item = SimpleNamespace(now=5.0), _Item()
     owner = _owner(clock, item)
@@ -118,27 +115,26 @@ def test_a_unit_priming_off_the_render_thread_holds_the_reveal_while_it_runs():
     for _ in range(8):                                     # 4 s of one cold prime, frames presented throughout
         clock.now += 0.5
         owner.sync_present()
-        assert owner._mode_transition_phase == "waiting_target"
+        assert owner.mode_change.phase == "waiting_target"
     item.running, item.progress = False, 2                 # the prime ended (its take and end edges)
     clock.now += 0.5
     owner.sync_present()                                   # seen at this present: the bound runs from here
-    clock.now += _PREPARED_REVEAL_DEADLINE_S - 0.01
+    clock.now += PREPARED_REVEAL_DEADLINE_S - 0.01
     owner.sync_present()
-    assert owner._mode_transition_phase == "waiting_target"
+    assert owner.mode_change.phase == "waiting_target"
     clock.now += 0.02
     owner.sync_present()
-    assert owner._mode_transition_phase == "fading_in"
+    assert owner.mode_change.phase == "fading_in"
 
 
 def _deadline_owner(item, failures):
+    from tests._display_manager_doubles import visualizer_request
     from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
 
     clock = SimpleNamespace(now=5.0)
     owner = _owner(clock, item)
-    owner._transition_request_serial = 3
-    owner._transition_recovery_issued = False
-    owner._transition_failure_callback = failures.append
-    owner._render_identity = SimpleNamespace(mode_id="shockwave_grid", activation_id=7)
+    visualizer_request(owner, "waiting_target", "shockwave_grid")
+    owner.mode_change._report_failure = failures.append
     owner._controller.render_bridge = SimpleNamespace(identity=owner._render_identity, last_revision=0)
     owner._worker = None
     assert isinstance(owner, QuickDisplayVisualizerOwner)
@@ -159,24 +155,22 @@ def test_a_slow_but_alive_target_extends_the_activation_deadline_instead_of_relo
     monkeypatch.setattr(ThreadManager, "single_shot",
                         staticmethod(lambda ms, func, *args: rearmed.append((ms, func, args))))
     if not fixed:
-        monkeypatch.setattr(owner_module.QuickDisplayVisualizerOwner, "_slow_target_alive",
-                            lambda self, serial: False, raising=False)
+        monkeypatch.setattr(owner_module.visualizer_mode_change.VisualizerModeChange, "_is_slow_but_alive",
+                            lambda self, request: False)
     failures: list = []
     item = _Item()
     owner = _deadline_owner(item, failures)
     item.progress = 1                                      # the long link returned just before the deadline ran
-    owner._on_transition_deadline(3)
+    owner.mode_change._on_deadline()
     if not fixed:
         assert failures == ["deadline:waiting_target"]     # the defect: a live target reloaded
         return
-    assert failures == [] and owner._mode_transition_phase == "waiting_target"
+    assert failures == [] and owner.mode_change.phase == "waiting_target"
     (ms, func, args), = rearmed
-    assert ms == owner_module._ACTIVATION_TRANSACTION_DEADLINE_MS and args == (3,)
-    assert func.__func__ is owner_module.QuickDisplayVisualizerOwner._on_transition_deadline
-    owner._on_transition_deadline(2)                       # a superseded request's deadline stays inert
-    assert failures == [] and len(rearmed) == 1
-    owner._on_transition_deadline(3)                       # no progress in the whole next window: silent, fail
-    assert failures == ["deadline:waiting_target"] and owner._mode_transition_phase == "failed"
+    assert ms == owner_module.visualizer_mode_change.ACTIVATION_DEADLINE_MS and args == ()
+    assert func.__func__ is owner_module.visualizer_mode_change.VisualizerModeChange._on_deadline
+    owner.mode_change._on_deadline()                       # no progress in the whole next window: silent, fail
+    assert failures == ["deadline:waiting_target"] and owner.mode_change.phase == "failed"
 
 
 def test_a_running_prime_keeps_the_activation_alive_within_the_extensions(monkeypatch):
@@ -190,28 +184,28 @@ def test_a_running_prime_keeps_the_activation_alive_within_the_extensions(monkey
     item = _Item()
     owner = _deadline_owner(item, failures)
     item.running = True
-    owner._on_transition_deadline(3)
-    owner._on_transition_deadline(3)
-    assert failures == [] and owner._mode_transition_phase == "waiting_target"
+    owner.mode_change._on_deadline()
+    owner.mode_change._on_deadline()
+    assert failures == [] and owner.mode_change.phase == "waiting_target"
     item.running = False
-    owner._on_transition_deadline(3)
+    owner.mode_change._on_deadline()
     assert failures == ["deadline:waiting_target"]
 
 
 def test_slow_target_extensions_are_bounded(monkeypatch):
     from core.threading.manager import ThreadManager
-    from widgets.spotify_visualizer.quick_display_visualizer_owner import _SLOW_TARGET_DEADLINE_EXTENSIONS
+    from widgets.spotify_visualizer.visualizer_mode_change import SLOW_TARGET_EXTENSIONS
 
     monkeypatch.setattr(ThreadManager, "single_shot", staticmethod(lambda ms, func, *args: None))
     failures: list = []
     item = _Item()
     owner = _deadline_owner(item, failures)
-    for _ in range(_SLOW_TARGET_DEADLINE_EXTENSIONS):
+    for _ in range(SLOW_TARGET_EXTENSIONS):
         item.progress += 1
-        owner._on_transition_deadline(3)
+        owner.mode_change._on_deadline()
         assert failures == []
     item.progress += 1                                     # still progressing, but out of extensions
-    owner._on_transition_deadline(3)
+    owner.mode_change._on_deadline()
     assert failures == ["deadline:waiting_target"]
 
 
@@ -224,10 +218,9 @@ def test_an_uncommitted_worker_target_is_never_counted_alive(monkeypatch):
     failures: list = []
     item = _Item()
     owner = _deadline_owner(item, failures)
-    owner._worker = object()
-    owner._worker_commit = {"target": "shockwave_grid"}
+    owner._worker = owner.mode_change._request.link = object()
     item.progress = 5
-    owner._on_transition_deadline(3)
+    owner.mode_change._on_deadline()
     assert failures == ["deadline:waiting_target"]
 
 
@@ -247,9 +240,8 @@ class _Mailbox:
 
 def _worker_deadline_owner(item, failures):
     owner = _deadline_owner(item, failures)
-    owner._worker = object()
+    owner._worker = owner.mode_change._request.link = object()
     owner._worker_identity = (1, 6)                        # the outgoing activation, bound until the reply
-    owner._worker_commit = {"target": "shockwave_grid"}
     owner._controller.logical_mailbox = _Mailbox()
     return owner
 
@@ -268,12 +260,12 @@ def test_a_worker_target_publishing_before_its_commit_reply_is_slow_but_alive(mo
     owner = _worker_deadline_owner(_Item(), failures)
     mailbox = owner._controller.logical_mailbox
     mailbox.publish(40, mode_id="shockwave_grid", generation=1, activation=7)
-    owner._on_transition_deadline(3)
-    assert failures == [] and owner._mode_transition_phase == "waiting_target" and len(rearmed) == 1
+    owner.mode_change._on_deadline()
+    assert failures == [] and owner.mode_change.phase == "waiting_target" and len(rearmed) == 1
     mailbox.publish(52, mode_id="shockwave_grid", generation=1, activation=7)      # slow, but still drawing
-    owner._on_transition_deadline(3)
+    owner.mode_change._on_deadline()
     assert failures == [] and len(rearmed) == 2
-    owner._on_transition_deadline(3)                       # no newer frame in the whole window: silent, fail
+    owner.mode_change._on_deadline()                       # no newer frame in the whole window: silent, fail
     assert failures == ["deadline:waiting_target"]
 
 
@@ -288,7 +280,7 @@ def test_the_outgoing_activations_frames_are_not_the_worker_targets_progress(mon
     failures: list = []
     owner = _worker_deadline_owner(_Item(), failures)
     owner._controller.logical_mailbox.publish(40, **frame)
-    owner._on_transition_deadline(3)
+    owner.mode_change._on_deadline()
     assert failures == ["deadline:waiting_target"]
 
 
@@ -310,23 +302,23 @@ def test_a_bound_target_whose_frames_advance_is_slow_but_alive(monkeypatch):
     bridge = _Bridge(owner._render_identity)
     owner._controller.render_bridge = bridge
     bridge.last_revision = 300
-    owner._on_transition_deadline(3)
+    owner.mode_change._on_deadline()
     assert failures == []
     bridge.last_revision = 301
-    owner._on_transition_deadline(3)
+    owner.mode_change._on_deadline()
     assert failures == []
     bridge.identity = SimpleNamespace(mode_id="devcurve", activation_id=6)   # control: another identity's frames
     bridge.last_revision = 302
-    owner._on_transition_deadline(3)
+    owner.mode_change._on_deadline()
     assert failures == ["deadline:waiting_target"]
 
 
 def test_a_target_that_does_not_prepare_reveals_at_once():
     clock, item = SimpleNamespace(now=5.0), _Item()
     owner = _owner(clock, item)
-    owner._preparing_activation = None
+    owner.mode_change._unprepared = None
     owner.sync_present()
-    assert owner._mode_transition_phase == "fading_in" and not item.asked
+    assert owner.mode_change.phase == "fading_in" and not item.asked
 
 
 # Audit M1 (step 6): a mode without a prepared reveal (Bubble, Devcurve, Spectrum) drawn by the native core also
@@ -354,31 +346,38 @@ def test_a_native_target_without_a_prepared_reveal_waits_for_the_drawn_frame(rou
     clock, item = SimpleNamespace(now=5.0), _Item()
     owner = _owner(clock, item)
     owner._host.visualizer_item = _bare_item(route)
-    assert owner._reveal_waits_for_renderer("devcurve") is waits
-    assert owner._reveal_waits_for_renderer("shockwave_grid") is True    # its descriptor's prepared reveal, either way
+    assert owner.mode_change._reveal_waits_for_renderer("devcurve") is waits
+    assert owner.mode_change._reveal_waits_for_renderer("shockwave_grid") is True    # its descriptor's prepared reveal, either way
 
 
 def test_a_devcurve_reveal_held_for_its_drawn_frame_fades_in_at_it():
     clock, item = SimpleNamespace(now=5.0), _Item()
     owner = _owner(clock, item)
     owner._controller.mode_id = "devcurve"
-    owner._preparing_activation = ("devcurve", 7)       # what the commit arms on the native route (M1)
+    owner._render_identity = SimpleNamespace(mode_id="devcurve", activation_id=7)
     for _ in range(3):
         clock.now += 0.05
         owner.sync_present()
-        assert owner._mode_transition_phase == "waiting_target" and owner._mode_transition_fade == 0.0
+        assert owner.mode_change.phase == "waiting_target" and owner.mode_change.fade == 0.0
     assert item.asked[-1] == ("devcurve", 7)
     item.prepared = True
     clock.now += 0.05
     owner.sync_present()
-    assert owner._mode_transition_phase == "fading_in" and owner._preparing_activation is None
+    assert owner.mode_change.phase == "fading_in" and owner.mode_change._unprepared is None
 
 
-def test_both_commit_sites_arm_the_wait_through_the_one_rule():
-    from pathlib import Path
-
-    source = (Path(__file__).resolve().parents[1] / "widgets" / "spotify_visualizer"
-              / "quick_display_visualizer_owner.py").read_text(encoding="utf-8")
-    assert source.count("(target, activation_id) if self._reveal_waits_for_renderer(target) else None") == 1
-    assert source.count("self._bind_target(target, generation, activation_id, now)") == 2
-    assert ".prepared_reveal else None" not in source
+@pytest.mark.parametrize("mode, waits", [("shockwave_grid", True), ("devcurve", False)])
+def test_what_is_bound_waits_for_its_renderer_through_the_one_rule(mode, waits):
+    """Here, at the engine's answer and after a pause alike: a mode whose renderer says so is waited for, and a session
+    that comes back over nothing waits for none."""
+    clock, item = SimpleNamespace(now=5.0), _Item()
+    owner = _owner(clock, item)
+    item.renderer_reveals_on_drawn_frame = lambda _mode: False
+    owner._controller.mode_id = mode
+    bound = []
+    owner._host.bind_visualizer_render_source = lambda _controller, **identity: bound.append(identity)
+    owner.mode_change.bind_target(3, 7, clock.now)
+    assert (owner.mode_change._unprepared is not None) is waits
+    owner.mode_change.bind_target(3, 8, clock.now, waits_for_renderer=False)
+    assert owner.mode_change._unprepared is None
+    assert bound == [{"engine_generation": 3, "activation_id": 7}, {"engine_generation": 3, "activation_id": 8}]

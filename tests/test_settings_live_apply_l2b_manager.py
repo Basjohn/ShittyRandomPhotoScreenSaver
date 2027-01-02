@@ -213,11 +213,11 @@ def test_a_fresh_binds_auxiliary_order_is_the_original(two_displays, monkeypatch
 # --- the Visualizer: activation, completion, overlays ----------------------------------------------------------------------
 
 def _owner(mode_id: str, requests: list):
-    def request_preset_change(mode, **kwargs):
+    def request_preset(mode, **kwargs):
         requests.append((mode, kwargs))
         return True
     return SimpleNamespace(is_retired=False, controller=SimpleNamespace(mode_id=mode_id),
-                           request_preset_change=request_preset_change)
+                           mode_change=SimpleNamespace(request_preset=request_preset))
 
 
 def _two_modes():

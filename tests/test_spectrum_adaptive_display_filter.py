@@ -247,6 +247,7 @@ def test_real_owner_prepares_geometry_before_any_logical_input_and_restores_tran
 @pytest.mark.parametrize('outgoing,expanded', [('extruded_spectrum',False),('shockwave_grid',False),('spectrum',True)])
 def test_hidden_worker_activation_uses_target_geometry_on_actual_route_and_restores_failure(qt_app,outgoing,expanded):
     from types import SimpleNamespace
+    from tests._display_manager_doubles import visualizer_request
     from tests.test_qtquick_visualizer_owner_edge import _make_runtime
     from tests._visualizer_presentation import make_visualizer_owner
     from rendering.quick.visualizer.framed_view import resolve_spectrum_motion_span_px
@@ -266,8 +267,8 @@ def test_hidden_worker_activation_uses_target_geometry_on_actual_route_and_resto
                              set_mode=lambda *args,**kwargs:sent.append(('mode',owner.controller.display_motion_span_px)))
         owner._worker=link
         pending={key:None for key in ('settings_model','resolved_activation','technical_cache','logical_kwargs','presentation_kwargs')}
-        owner._activate_pending_mode_on_worker(1.,pending,kind='preset' if outgoing=='spectrum' else 'mode',
-                                                target='spectrum',outgoing_mode=outgoing,edit_profile_switched=False)
+        visualizer_request(owner,'fading_out','spectrum',kind='preset' if outgoing=='spectrum' else 'mode',inputs=pending)
+        owner.mode_change._make(1.)
         expected=resolve_spectrum_motion_span_px(owner.full_display.resolve_motion('spectrum'))
         assert sent[-2:] == [('view',expected),('mode',expected)]
         assert expected != 123.
@@ -277,11 +278,10 @@ def test_hidden_worker_activation_uses_target_geometry_on_actual_route_and_resto
             assert full.ordinary_record is source  # prospective resolve is not a route publication
         else:
             assert owner.full_display.resolve_motion('spectrum').content_rotation_quarters == 1
-        owner._abandon_worker_commit()
+        owner.mode_change.undo_sent()
         assert owner.controller.display_motion_span_px == 123.
     finally:
         owner._worker=None
-        owner._worker_commit=None
         owner.retire()
         runtime.close_runtime()
         factory.deleteLater()
@@ -303,7 +303,7 @@ def test_inprocess_start_callback_commits_expanded_motion_before_cadence(qt_app,
         expected=resolve_spectrum_motion_span_px(owner.full_display.resolve_motion('spectrum'))
         entered=[]
         monkeypatch.setattr(module,'start_logical_cadence',lambda controller,**_:entered.append(controller.display_motion_span_px))
-        owner._start_logical_runtime()
+        owner.start_logical_runtime()
         assert entered == [expected] and expected > ordinary
     finally:
         owner.retire()

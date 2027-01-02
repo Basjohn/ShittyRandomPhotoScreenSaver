@@ -511,7 +511,7 @@ def test_production_manager_startup_hydrates_exact_named_profile_before_first_re
     settings = _Settings(widgets); settings.get_application_name = lambda: "Screensaver"
     engine = _ManagerVisualizerEngine()
     monkeypatch.setattr("widgets.spotify_visualizer.beat_engine.get_shared_spotify_beat_engine", lambda _count: engine)
-    monkeypatch.setattr(QuickDisplayVisualizerOwner, "_start_logical_runtime", lambda self, **_kwargs: None)
+    monkeypatch.setattr(QuickDisplayVisualizerOwner, "start_logical_runtime", lambda self, **_kwargs: None)
     monkeypatch.setattr(QuickDisplayUnit, "show_on_screen", lambda _unit: None)
     manager = DisplayManager(settings_manager=settings, runtime_generation=965)
     try:
@@ -543,7 +543,7 @@ def test_a_change_to_a_kind_never_stored_puts_the_card_where_a_start_in_it_does(
     screen = qt_app.primaryScreen(); geometry = screen.geometry()
     engine = _ManagerVisualizerEngine()
     monkeypatch.setattr("widgets.spotify_visualizer.beat_engine.get_shared_spotify_beat_engine", lambda _count: engine)
-    monkeypatch.setattr(QuickDisplayVisualizerOwner, "_start_logical_runtime", lambda self, **_kwargs: None)
+    monkeypatch.setattr(QuickDisplayVisualizerOwner, "start_logical_runtime", lambda self, **_kwargs: None)
     monkeypatch.setattr(QuickDisplayUnit, "show_on_screen", lambda _unit: None)
     stored = {"rect": {"x": 70 / geometry.width(), "y": 90 / geometry.height(), "width": 480 / geometry.width(),
                        "height": 160 / geometry.height()},
@@ -588,7 +588,7 @@ def opened(qt_app, monkeypatch, visualizer_in_process):
 
     engine, live = _ManagerVisualizerEngine(), []
     monkeypatch.setattr("widgets.spotify_visualizer.beat_engine.get_shared_spotify_beat_engine", lambda _count: engine)
-    monkeypatch.setattr(QuickDisplayVisualizerOwner, "_start_logical_runtime", lambda self, **_kwargs: None)
+    monkeypatch.setattr(QuickDisplayVisualizerOwner, "start_logical_runtime", lambda self, **_kwargs: None)
     monkeypatch.setattr(QuickDisplayUnit, "show_on_screen", lambda _unit: None)
 
     def open_on(widgets=None, *, position="Top Left", media_on=True):
@@ -802,7 +802,7 @@ def test_runtime_edit_save_touches_only_active_profile_and_preserves_all_sibling
     unit.attach_visualizer_owner(owner); settings = _Settings(widgets); reloads = []
     layout = QuickCustomLayoutOwner(settings_manager=settings, participants_provider=lambda: (unit,),
         visualizer_provider=lambda: (owner, unit), reload_request=reloads.append, live_config_commit=lambda: None)
-    monkeypatch.setattr(owner, "_start_logical_runtime", lambda **_kwargs: None)
+    monkeypatch.setattr(owner, "start_logical_runtime", lambda **_kwargs: None)
     monkeypatch.setattr(runtime_input, "suppress_runtime_pointer_input", lambda *_args, **_kwargs: None)
     try:
         _configure_visualizer(owner)
@@ -890,9 +890,9 @@ def test_hidden_mode_cycles_restore_each_independent_profile_on_one_retained_own
         engine_factory=lambda _count: engine, card_shadow_kwargs=neutral_card_shadow_kwargs(),
         committed_layout_profile_resolver=manager.visualizer_admission.layout_profile)
     admit_double(manager, owner, manager.visualizer_admission.display); unit.attach_visualizer_owner(owner)
-    monkeypatch.setattr(owner, "_start_logical_runtime", lambda **_kwargs: None)
+    monkeypatch.setattr(owner, "start_logical_runtime", lambda **_kwargs: None)
     lookups = []; real_resolver = owner.place._stored_place
-    owner.place._stored_place = lambda mode: lookups.append((mode, owner._mode_transition_fade)) or real_resolver(mode)
+    owner.place._stored_place = lambda mode: lookups.append((mode, owner.mode_change.fade)) or real_resolver(mode)
     try:
         _configure_visualizer(owner)
         owner.place.configure_committed_layout(local_rect=poses[PLANAR][0], viewport_extent=poses[PLANAR][1])
@@ -903,8 +903,8 @@ def test_hidden_mode_cycles_restore_each_independent_profile_on_one_retained_own
             previous_lookups = len(lookups); target_profile = get_visualizer_layout_profile(mode)
             assert manager.visualizer_change.request_mode(mode)
             assert len(lookups) == previous_lookups
-            owner._mode_transition_fade = 0.; owner._activate_pending_mode(10.)
-            assert owner._mode_transition_phase == "waiting_target" and owner._mode_transition_fade == 0.
+            owner.mode_change.fade = 0.; owner.mode_change._make(10.)
+            assert owner.mode_change.phase == "waiting_target" and owner.mode_change.fade == 0.
             assert unit.runtime.scene_controller.visualizer_item is retained_item
             expected_lookup = 0 if target_profile == current_profile else 1
             assert len(lookups) == previous_lookups + expected_lookup
@@ -917,7 +917,7 @@ def test_hidden_mode_cycles_restore_each_independent_profile_on_one_retained_own
                 assert presentation.uniform_visual_scale == profile_scale[target_profile]
             else:
                 profile_scale[target_profile] = presentation.uniform_visual_scale
-            owner._mode_transition_phase = "idle"; owner._pending_mode_activation = None
+            owner.mode_change._stand()
             current_profile = target_profile
         assert all(fade == 0 for _, fade in lookups)
         assert manager.look.widgets == before_settings
@@ -964,7 +964,7 @@ def test_edit_save_refuses_inflight_or_failed_visualizer_activation_before_persi
     session.add_item(_session_item(screen, EXTRUDED, geometry_kind="freeform_3d"))
     calls = []
     owner = SimpleNamespace(
-        _mode_transition_phase="fading_out", is_settled=False, returning=False,
+        mode_change=SimpleNamespace(phase="fading_out"), is_settled=False, returning=False,
         controller=SimpleNamespace(mode_id="extruded_spectrum"),
     )
     layout = QuickCustomLayoutOwner.__new__(QuickCustomLayoutOwner)
@@ -980,7 +980,7 @@ def test_edit_save_refuses_inflight_or_failed_visualizer_activation_before_persi
     assert layout.cancel() is False
     assert session.active_items()
     assert calls == []
-    owner._mode_transition_phase = "failed"
+    owner.mode_change.phase = "failed"
     assert layout.save() is False
     assert calls == []
     owner.is_settled = True
@@ -1004,22 +1004,21 @@ def test_hidden_mode_preflight_failure_preserves_running_outgoing_logical_owner(
         ensure_engine=lambda: calls.append("ensure_engine"),
         stop_logical_runtime=lambda: calls.append("stop_logical_runtime"),
     )
-    from tests._display_manager_doubles import bare_visualizer_owner
+    from tests._display_manager_doubles import bare_visualizer_owner, visualizer_request
 
     owner = bare_visualizer_owner()
     owner._controller = controller
-    owner._pending_mode_activation = {"kind": "mode", "mode": "shockwave_grid"}
-    owner._mode_transition_phase = "fading_out"
-    owner._mode_transition_fade = 0.0
-    owner._edit_layout_profile_activator = lambda _target: (_ for _ in ()).throw(
+    visualizer_request(owner, "fading_out", "shockwave_grid")
+    owner.mode_change.fade = 0.0
+    owner.mode_change._switch_edit_profile = lambda _target: (_ for _ in ()).throw(
         RuntimeError("synthetic target QML projection error")
     )
-    owner._activate_pending_mode(10.0)
+    owner.mode_change._make(10.0)
     assert calls == []
     assert controller.mode_id == "extruded_spectrum"
-    assert owner._mode_transition_phase == "idle"
-    assert owner._mode_transition_fade == 1.0
-    assert owner._pending_mode_activation is None
+    assert owner.mode_change.phase == "idle"
+    assert owner.mode_change.fade == 1.0
+    assert not owner.mode_change.is_requested
 
 
 def test_in_edit_profile_with_missing_legacy_world_gets_canonical_viewport_not_outgoing():
@@ -1114,25 +1113,22 @@ def test_visualizer_mode_deadline_is_one_shot_and_never_resurrects_a_retired_own
 
     scheduled = []
     reported = []
-    from tests._display_manager_doubles import bare_visualizer_owner
+    from tests._display_manager_doubles import bare_visualizer_owner, visualizer_request
 
     owner = bare_visualizer_owner()
-    owner._retired = False
-    owner._mode_transition_phase = "waiting_target"
-    owner._transition_request_serial = 13
-    owner._transition_recovery_issued = False
-    owner._transition_failure_callback = reported.append
+    owner._controller = SimpleNamespace(mode_id="shockwave_grid", render_bridge=SimpleNamespace(identity=None))
+    visualizer_request(owner, "waiting_target", "shockwave_grid")
+    owner.mode_change._report_failure = reported.append
     monkeypatch.setattr(
         "core.threading.manager.ThreadManager.single_shot",
         staticmethod(lambda ms, func, *args: scheduled.append((ms, lambda: func(*args)))),
     )
-    owner._arm_transition_deadline()
+    owner.mode_change._arm_deadline()
     assert len(scheduled) == 1 and scheduled[0][0] >= 3000
     scheduled[0][1]()
     scheduled[0][1]()
     assert reported == ["deadline:waiting_target"]
-    assert owner._mode_transition_phase == "failed"
-    owner._transition_request_serial += 1
+    assert owner.mode_change.phase == "failed"
     owner._retired = True
     scheduled[0][1]()
     assert reported == ["deadline:waiting_target"]
@@ -1145,29 +1141,25 @@ def test_stalled_outgoing_fade_cancels_uncommitted_switch_without_reconstruction
     scheduled = []
     recovered = []
     presented = []
-    from tests._display_manager_doubles import bare_visualizer_owner
+    from tests._display_manager_doubles import bare_visualizer_owner, visualizer_request
 
     owner = bare_visualizer_owner()
-    owner._retired = False
-    owner._mode_transition_phase = "fading_out"
-    owner._mode_transition_started_at = 10.0
-    owner._mode_transition_fade = 0.0
-    owner._pending_mode_activation = {"kind": "mode", "mode": "shockwave_grid"}
-    owner._transition_request_serial = 7
-    owner._transition_recovery_issued = False
-    owner._transition_failure_callback = recovered.append
+    visualizer_request(owner, "fading_out", "shockwave_grid")
+    owner.mode_change._since = 10.0
+    owner.mode_change.fade = 0.0
+    owner.mode_change._report_failure = recovered.append
     monkeypatch.setattr(
         "core.threading.manager.ThreadManager.single_shot",
         staticmethod(lambda ms, func, *args: scheduled.append(lambda: func(*args))),
     )
     owner.place.resolve_ordinary_presentation = lambda: "outgoing_stage"
     owner.place.apply_presentation = presented.append
-    owner._request_retained_present = lambda: presented.append("request")
-    owner._arm_transition_deadline()
+    owner.request_present = lambda: presented.append("request")
+    owner.mode_change._arm_deadline()
     scheduled[0]()
-    assert owner._mode_transition_phase == "idle"
-    assert owner._mode_transition_fade == 1.0
-    assert owner._pending_mode_activation is None
+    assert owner.mode_change.phase == "idle"
+    assert owner.mode_change.fade == 1.0
+    assert not owner.mode_change.is_requested
     assert recovered == []
     assert presented == ["outgoing_stage", "request"]
 
@@ -1224,20 +1216,16 @@ def test_mode_activation_sync_exception_requests_one_reload_not_repeating_wake_e
     from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
 
     requested = []
-    from tests._display_manager_doubles import bare_visualizer_owner
+    from tests._display_manager_doubles import bare_visualizer_owner, visualizer_request
 
     owner = bare_visualizer_owner()
-    owner._retired = False
     owner._sync = SimpleNamespace(sync_latest=lambda: (_ for _ in ()).throw(RuntimeError("source dead")))
-    owner._mode_transition_phase = "fading_out"
-    owner._mode_transition_started_at = 0.0
-    owner._mode_transition_fade = 1.0
+    visualizer_request(owner, "fading_out", "shockwave_grid")
     owner._transition_clock = lambda: 0.05
     owner._transition_half_duration_s = 0.25
-    owner._transition_recovery_issued = False
-    owner._transition_failure_callback = requested.append
+    owner.mode_change._report_failure = requested.append
     assert owner.sync_present() is False
-    assert owner._mode_transition_phase == "failed"
+    assert owner.mode_change.phase == "failed"
     assert requested == ["activation_exception"]
     assert owner.sync_present() is False
     assert requested == ["activation_exception"]
@@ -1248,24 +1236,20 @@ def test_mode_completion_persistence_exception_never_reports_idle_success():
     from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
 
     requested = []
-    from tests._display_manager_doubles import bare_visualizer_owner
+    from tests._display_manager_doubles import bare_visualizer_owner, visualizer_request
 
     owner = bare_visualizer_owner()
-    owner._retired = False
     owner._sync = SimpleNamespace(sync_latest=lambda: True)
-    owner._mode_transition_phase = "fading_in"
-    owner._mode_transition_started_at = 0.0
-    owner._mode_transition_fade = 0.0
+    owner.mode_change.fade = 0.0
     owner._transition_clock = lambda: 1.0
     owner._transition_half_duration_s = 0.25
-    owner._transition_recovery_issued = False
-    owner._transition_failure_callback = requested.append
+    owner.mode_change._report_failure = requested.append
     owner._controller = SimpleNamespace(mode_id="shockwave_grid")
 
     def fail_persistence(_mode):
         raise RuntimeError("settings persistence failed")
 
-    owner._pending_mode_activation = {"kind": "mode", "mode": "shockwave_grid", "on_complete": fail_persistence}
+    visualizer_request(owner, "fading_in", "shockwave_grid", on_complete=fail_persistence)
     assert owner.sync_present() is True
-    assert owner._mode_transition_phase == "failed"
+    assert owner.mode_change.phase == "failed"
     assert requested == ["completion_failed"]

@@ -249,7 +249,7 @@ def test_a_pause_ends_the_worker_session_keeps_the_frame_frozen_and_its_end_rebu
         assert (_sent(stand_in, "VIS_STOP") == stops + 1) is not pre_fix              # the helper's session stops
         if not pre_fix:
             assert link._closed                                                       # its reader is closed
-            assert owner._worker_recovery["held"] is held and owner._mode_transition_phase == "recovering"
+            assert owner._worker_recovery["held"] is held and owner.mode_change.phase == "recovering"
         frozen = len(rig.published)
         _pump(rig, 0.4)
         assert len(rig.published) == frozen                                            # frozen: nothing presented
@@ -259,8 +259,8 @@ def test_a_pause_ends_the_worker_session_keeps_the_frame_frozen_and_its_end_rebu
         renewed = owner._worker
         assert (renewed is not None and renewed is not link) is not pre_fix
         assert (_sent(stand_in, "VIS_CONFIGURE") == configures + 1) is not pre_fix    # a new session
-        _pump(rig, 5.0, until=lambda: owner._mode_transition_phase == "idle" and len(fades) > 3)
-        assert owner._mode_transition_phase == "idle" and owner._worker is not None
+        _pump(rig, 5.0, until=lambda: owner.mode_change.phase == "idle" and len(fades) > 3)
+        assert owner.mode_change.phase == "idle" and owner._worker is not None
         handover = _handover(fades, held.state)
         if pre_fix:
             # The warm park: no handover at all, the session's next frame shown at once.
@@ -297,12 +297,12 @@ def test_the_renewal_says_when_its_session_reaches_the_screen(qt_app, pcm, dark)
             owner.set_display_power(True)
         presented = len(rig.published)
         assert owner.call_when_renewed(
-            lambda: said.append((len(rig.published) - presented, owner._mode_transition_phase))) is True
+            lambda: said.append((len(rig.published) - presented, owner.mode_change.phase))) is True
         _pump(rig, 5.0, until=lambda: bool(said))
         assert len(said) == 1 and said[0][1] == ("fading_in" if dark else "recovering"), said
         assert said[0][0] <= 2, said                                                      # at once, not after the fade
-        _pump(rig, 5.0, until=lambda: owner._mode_transition_phase == "idle")
-        assert owner._mode_transition_phase == "idle" and len(said) == 1
+        _pump(rig, 5.0, until=lambda: owner.mode_change.phase == "idle")
+        assert owner.mode_change.phase == "idle" and len(said) == 1
         assert owner.call_when_renewed(lambda: None) is False
     finally:
         rig.close()
@@ -340,8 +340,8 @@ def test_display_power_ends_the_worker_session_holding_nothing_and_its_return_re
         mark = len(rig.published)
         assert owner.set_display_power(True)
         assert owner._worker is not None and owner._worker is not link
-        _pump(rig, 5.0, until=lambda: owner._mode_transition_phase == "idle" and len(fades) > 3)
-        assert owner._mode_transition_phase == "idle"
+        _pump(rig, 5.0, until=lambda: owner.mode_change.phase == "idle" and len(fades) > 3)
+        assert owner.mode_change.phase == "idle"
         values = [fade for fade, _logical in fades]
         assert values and values[0] < 0.5 and values[-1] == pytest.approx(1.0), values      # revealed from hidden
         assert all(b >= a - 1e-6 for a, b in zip(values, values[1:])), values
@@ -383,8 +383,8 @@ def test_settings_opened_and_closed_during_a_pause_leaves_it_ended_and_the_pause
         assert _sent(stand_in, "VIS_CONFIGURE") == configures
         assert owner.set_park_reason(PARK_REASON_PAUSED, False)
         assert _sent(stand_in, "VIS_CONFIGURE") == configures + 1 and owner._worker is not None
-        _pump(rig, 5.0, until=lambda: owner._mode_transition_phase == "idle")
-        assert owner._mode_transition_phase == "idle"
+        _pump(rig, 5.0, until=lambda: owner.mode_change.phase == "idle")
+        assert owner.mode_change.phase == "idle"
     finally:
         rig.close()
         stand_in.close()
@@ -415,8 +415,8 @@ def test_in_process_a_pause_ends_the_engine_session_and_its_end_rebuilds_it_gent
         assert len(rig.published) == frozen                                            # frozen: nothing presented
         fades = _record_fades(rig, owner)
         assert owner.set_park_reason(PARK_REASON_PAUSED, False)
-        _pump(rig, 5.0, until=lambda: owner._mode_transition_phase == "idle" and len(fades) > 3)
-        assert owner._mode_transition_phase == "idle"
+        _pump(rig, 5.0, until=lambda: owner.mode_change.phase == "idle" and len(fades) > 3)
+        assert owner.mode_change.phase == "idle"
         handover = _handover(fades, held.state)
         if pre_fix:
             assert handover["fading_out"] == 0 and handover["fading_in"] == 0, handover["values"]
@@ -450,8 +450,8 @@ def test_a_pause_under_the_settings_park_still_holds_the_frame_and_fades_it_out(
         assert owner.set_park_reason(PARK_REASON_SETTINGS_SESSION, False) is False      # still paused: still ended
         fades = _record_fades(rig, owner)
         assert owner.set_park_reason(PARK_REASON_PAUSED, False)
-        _pump(rig, 5.0, until=lambda: owner._mode_transition_phase == "idle" and len(fades) > 3)
-        assert owner._mode_transition_phase == "idle"
+        _pump(rig, 5.0, until=lambda: owner.mode_change.phase == "idle" and len(fades) > 3)
+        assert owner.mode_change.phase == "idle"
         handover = _handover(fades, held.state)
         assert handover["monotone"] and handover["ends_shown"], handover["values"]
         assert handover["fading_out"] >= 2 and handover["fading_in"] >= 2, handover["values"]
@@ -473,17 +473,17 @@ def test_a_pause_during_the_renewals_fade_out_resumes_it_where_it_stands(qt_app,
         assert owner.set_park_reason(PARK_REASON_PAUSED, True)
         fades = _record_fades(rig, owner)
         assert owner.set_park_reason(PARK_REASON_PAUSED, False)
-        _pump(rig, 3.0, until=lambda: owner._mode_transition_phase == "recovering"
-              and 0.0 < owner._mode_transition_fade < 1.0)
-        at = owner._mode_transition_fade
-        assert owner._mode_transition_phase == "recovering" and 0.0 < at < 1.0, at      # on its way out
+        _pump(rig, 3.0, until=lambda: owner.mode_change.phase == "recovering"
+              and 0.0 < owner.mode_change.fade < 1.0)
+        at = owner.mode_change.fade
+        assert owner.mode_change.phase == "recovering" and 0.0 < at < 1.0, at      # on its way out
         assert owner.set_park_reason(PARK_REASON_PAUSED, True)
         _pump(rig, 0.1)
         owner._transition_clock.skip(2.0 * owner._transition_half_duration_s)           # paused longer than the fade
         mark = len(fades)
         assert owner.set_park_reason(PARK_REASON_PAUSED, False)
-        _pump(rig, 5.0, until=lambda: owner._mode_transition_phase == "idle" and len(fades) > mark + 3)
-        assert owner._mode_transition_phase == "idle"
+        _pump(rig, 5.0, until=lambda: owner.mode_change.phase == "idle" and len(fades) > mark + 3)
+        assert owner.mode_change.phase == "idle"
         after = [fade for fade, _logical in fades[mark:]]
         low = after.index(min(after))
         assert sum(1 for fade in after[:low] if 0.0 < fade < at + 1e-6) >= 2, after    # the fade-out went on
@@ -510,8 +510,8 @@ def test_the_displays_going_dark_during_a_pause_drop_the_held_frame_and_their_re
         fades = _record_fades(rig, owner)
         mark = len(rig.published)
         assert owner.set_display_power(True)
-        _pump(rig, 5.0, until=lambda: owner._mode_transition_phase == "idle" and len(fades) > 3)
-        assert owner._mode_transition_phase == "idle"
+        _pump(rig, 5.0, until=lambda: owner.mode_change.phase == "idle" and len(fades) > 3)
+        assert owner.mode_change.phase == "idle"
         values = [fade for fade, _logical in fades]
         assert values and values[0] < 0.5 and values[-1] == pytest.approx(1.0), values      # revealed from hidden
         assert all(b >= a - 1e-6 for a, b in zip(values, values[1:])), values
@@ -547,7 +547,7 @@ def test_a_wake_never_cuts_the_visualizer(qt_app, pcm, worker, paused):
             _pump(rig, 8.0, until=lambda: _paused_with_its_frame(owner))
             assert rig.phases[-1][1] == pytest.approx(1.0)                            # C2: a paused card is not empty
             owner.set_park_reason(PARK_REASON_PAUSED, False)
-        _pump(rig, 5.0, until=lambda: owner._mode_transition_phase == "idle" and len(rig.phases) > shown + 4)
+        _pump(rig, 5.0, until=lambda: owner.mode_change.phase == "idle" and len(rig.phases) > shown + 4)
         lit = [fade for _phase, fade in rig.phases[shown:]]
         assert lit[-1] == pytest.approx(1.0) and any(0.0 < fade < 1.0 for fade in lit) and not _cuts(lit), lit
     finally:
@@ -564,7 +564,7 @@ def test_a_renewal_slow_to_come_back_falls_back_for_its_activation_only(qt_app, 
     from core.visualizer_engine.engine_worker import EngineSession
     from widgets.spotify_visualizer import engine_worker_link
 
-    monkeypatch.setattr(owner_module, "_ACTIVATION_TRANSACTION_DEADLINE_MS", 500)
+    monkeypatch.setattr(owner_module.visualizer_mode_change, "ACTIVATION_DEADLINE_MS", 500)
     stand_in, rig, owner = _stand_in_rig(pcm)
     try:
         with engine_worker_link.recorded_capture_for_testing(pcm=pcm[0], pcm_rate=pcm[1]):
@@ -572,8 +572,8 @@ def test_a_renewal_slow_to_come_back_falls_back_for_its_activation_only(qt_app, 
             assert owner.set_park_reason(PARK_REASON_PAUSED, True)
             monkeypatch.setattr(EngineSession, "_start_cadence", lambda self: None)   # the renewal stays silent
             assert owner.set_park_reason(PARK_REASON_PAUSED, False)
-            _pump(rig, 4.0, until=lambda: owner._worker is None and owner._mode_transition_phase == "idle")
-        assert owner._worker is None and owner._mode_transition_phase == "idle"        # in process, revealed
+            _pump(rig, 4.0, until=lambda: owner._worker is None and owner.mode_change.phase == "idle")
+        assert owner._worker is None and owner.mode_change.phase == "idle"        # in process, revealed
         assert not engine_worker_link.worker_disabled_for_run()
     finally:
         rig.close()
@@ -599,7 +599,7 @@ def test_a_renewal_that_cannot_open_its_session_leaves_the_worker_on_for_the_run
 
             monkeypatch.setattr(owner, "_open_engine_worker_session", refuse)
             assert owner.set_park_reason(PARK_REASON_PAUSED, False) and owner.park_state is ParkState.RENEWING
-            _pump(rig, 4.0, until=lambda: owner._mode_transition_phase == "idle")
+            _pump(rig, 4.0, until=lambda: owner.mode_change.phase == "idle")
         assert owner._worker is None and owner.park_state is ParkState.RUNNING          # in process, revealed
         assert not engine_worker_link.worker_disabled_for_run()
     finally:
@@ -619,8 +619,8 @@ def test_a_renewal_with_media_stopped_during_the_pause_still_hands_over_gently(q
         owner.set_playing(False)                                                       # Media stopped meanwhile
         fades = _record_fades(rig, owner)
         assert owner.set_park_reason(PARK_REASON_PAUSED, False)
-        _pump(rig, 5.0, until=lambda: owner._mode_transition_phase == "idle" and len(fades) > 3)
-        assert owner._mode_transition_phase == "idle" and owner._worker is not None
+        _pump(rig, 5.0, until=lambda: owner.mode_change.phase == "idle" and len(fades) > 3)
+        assert owner.mode_change.phase == "idle" and owner._worker is not None
         handover = _handover(fades, held.state)
         assert handover["monotone"] and handover["ends_shown"], handover["values"]
         assert handover["fading_out"] >= 2 and handover["fading_in"] >= 2, handover["values"]
@@ -652,8 +652,8 @@ def test_in_process_media_edges_during_a_pause_wake_nothing_and_the_renewal_carr
         playing = media == "stopped_then_played"
         assert owner.set_park_reason(PARK_REASON_PAUSED, False)
         assert engine._is_spotify_playing is playing                                   # carried to the engine
-        _pump(rig, 5.0, until=lambda: owner._mode_transition_phase == "idle")
-        assert owner._mode_transition_phase == "idle"
+        _pump(rig, 5.0, until=lambda: owner.mode_change.phase == "idle")
+        assert owner.mode_change.phase == "idle"
     finally:
         rig.close()
 
@@ -681,7 +681,7 @@ def test_the_owed_frame_waits_for_the_music_and_never_for_ever():
 
 
 def test_the_owed_frame_gives_up_on_a_window_that_draws_nothing_but_not_on_a_slow_one():
-    owed, bound = OwedFrame(), owner_module._PREPARED_REVEAL_DEADLINE_S
+    owed, bound = OwedFrame(), owner_module.visualizer_mode_change.PREPARED_REVEAL_DEADLINE_S
     assert not owed.given_up(10.0, 0, False, bound) and not owed.given_up(10.0 + bound - 0.01, 0, False, bound)
     assert owed.given_up(10.0 + bound, 0, False, bound)                         # nothing drawn, nothing prepared
     slow = OwedFrame()
@@ -709,9 +709,9 @@ def _resumes_from_the_held_frame(rig, owner) -> None:
     held = owner._worker_recovery["held"]
     fades = _record_fades(rig, owner)
     assert owner.set_park_reason(PARK_REASON_PAUSED, False)
-    _pump(rig, 5.0, until=lambda: owner._mode_transition_phase == "idle" and len(fades) > 3)
+    _pump(rig, 5.0, until=lambda: owner.mode_change.phase == "idle" and len(fades) > 3)
     handover = _handover(fades, held.state)
-    assert owner._mode_transition_phase == "idle" and not owner._session_ended
+    assert owner.mode_change.phase == "idle" and not owner._session_ended
     assert handover["monotone"] and handover["ends_shown"] and not handover["cuts"], handover["values"]
     assert handover["fading_out"] >= 2 and handover["held_in_fade_out"], handover["values"]
 
@@ -761,7 +761,7 @@ def test_a_resume_before_the_owed_frame_leaves_it_running_on_its_session(qt_app,
         owner.set_park_reason(PARK_REASON_PAUSED, False)
         assert owner.park_reasons == frozenset() and not owner._park_frame_owed and owner.is_unparked
         _pump(rig, 0.8)
-        assert owner._worker is link and owner._mode_transition_phase == "idle" and len(rig.published) > 3
+        assert owner._worker is link and owner.mode_change.phase == "idle" and len(rig.published) > 3
         assert _sent(stand_in, "VIS_CONFIGURE") == 1 and _sent(stand_in, "VIS_STOP") == 0
     finally:
         rig.close()
@@ -843,8 +843,8 @@ def test_a_pause_during_a_renewals_reveal_lets_it_finish_then_freezes_it(qt_app,
         _pump(rig, 0.8)
         owner.set_display_power(False)
         owner.set_display_power(True)
-        _pump(rig, 5.0, until=lambda: owner._mode_transition_phase == "fading_in")
-        assert owner._mode_transition_phase == "fading_in"
+        _pump(rig, 5.0, until=lambda: owner.mode_change.phase == "fading_in")
+        assert owner.mode_change.phase == "fading_in"
         owner.set_park_reason(PARK_REASON_PAUSED, True)
         assert owner._park_frame_owed
         _pump(rig, 8.0, until=lambda: _paused_with_its_frame(owner))
@@ -871,7 +871,7 @@ def test_built_while_the_displays_are_off_it_opens_no_session_until_they_return(
         assert owner.set_display_power(True) is True
         assert _sent(stand_in, "VIS_CONFIGURE") == 1 and owner._worker is not None
         _pump(rig, 8.0, until=lambda: _paused_with_its_frame(owner) if paused
-              else owner._mode_transition_phase == "idle" and len(fades) > 3)
+              else owner.mode_change.phase == "idle" and len(fades) > 3)
         values = [fade for fade, _logical in fades]
         assert values[0] < 0.5 and values[-1] == pytest.approx(1.0), values            # revealed from hidden, in full
         assert root.property("drawnCardRect") == placed                                # and the card never moved

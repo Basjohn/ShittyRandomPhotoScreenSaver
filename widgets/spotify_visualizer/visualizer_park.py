@@ -289,7 +289,13 @@ class VisualizerPark:
     def returning(self) -> bool:
         """Between ``stir`` (or the music) waking it and the picture fully shown again."""
         return (self._pauses_in_silence and self._unparked and self._renewing and self._recovery_stage > 0
-                and self._mode_transition_phase in ("recovering", "waiting_target", "fading_in"))
+                and self.mode_change.phase in ("recovering", "waiting_target", "fading_in"))
+
+    @property
+    def keeps_a_request(self) -> bool:
+        """It stands still because nothing plays, or has just woken from that with its held frame on screen: another mode
+        or preset waits for the session that comes, and is shown with the one fade of the waking."""
+        return self._session_ended and self._park_reasons == {PARK_REASON_NOTHING_PLAYS} or self.returning
 
     # What waits for the waking: one way in (``when_awake``), two ways out, done (``_tell_awake``) or given up with its
     # asker told (``give_up_waking``: another reason parks it, or it retires). It never freezes while something waits.
@@ -306,7 +312,7 @@ class VisualizerPark:
         return True
 
     def _tell_awake(self) -> None:
-        while self._awaits_waking and self._mode_transition_phase == "idle" and self._unparked:
+        while self._awaits_waking and self.is_settled and self._unparked:
             (_who, do, _given_up), *rest = self._awaits_waking
             self._awaits_waking = tuple(rest)
             self._answer_waking(do)
@@ -326,19 +332,24 @@ class VisualizerPark:
         except Exception:
             logger.exception("[SPOTIFY_VIS][PAUSE] What waited for the Visualizer to wake failed")
 
-    def _reveal_duration_s(self) -> float:
+    def reveal_duration_s(self) -> float:
         """A single crossfade uses the time of both halves. The fresh stream starts drawing immediately."""
         return self._transition_half_duration_s * (2 if self._resume_blend else 1)
+
+    @property
+    def reveal_is_paced(self) -> bool:
+        """The fresh picture comes in over a dimmed or a frozen one: a slow frame stretches that, and never jumps."""
+        return self._quiet_drawn or self._resume_blend
 
     def _project_quiet(self) -> None:
         """Keep the outgoing picture dim until the fresh one can fade in. The host's dim animation runs even
         between publications, so starting it at the first wake could brighten a still fully visible frame."""
         quiet = (self._session_ended and PARK_REASON_NOTHING_PLAYS in self._park_reasons
                  and PARK_REASON_DISPLAY_POWER not in self._park_reasons
-                 or self._quiet_drawn and self._unparked and self._mode_transition_phase in ("recovering", "waiting_target"))
+                 or self._quiet_drawn and self._unparked and self.mode_change.phase in ("recovering", "waiting_target"))
         if quiet != self._quiet_drawn and self._host is not None:
             self._quiet_drawn = quiet
-            self._host.set_visualizer_quiet(quiet, QUIET_DIM_S if quiet else self._reveal_duration_s())
+            self._host.set_visualizer_quiet(quiet, QUIET_DIM_S if quiet else self.reveal_duration_s())
 
     def call_when_renewed(self, callback: Callable[[], None]) -> bool:
         """Run ``callback`` once at the first presentation the renewed session paces (its held frame begins to fade out,
@@ -354,25 +365,26 @@ class VisualizerPark:
         if self._session_ended or not self._unparked:
             return False
         recovery = self._worker_recovery
-        if self._mode_transition_phase == "recovering":
+        if self.mode_change.phase == "recovering":
             return recovery is not None and recovery["started_at"] is None
-        return self._recovery_stage > 0 and self._mode_transition_phase == "waiting_target"
+        return self._recovery_stage > 0 and self.mode_change.phase == "waiting_target"
 
     def _owes_paused_frame(self) -> bool:
         """Whether a pause finds nothing of this Visualizer to freeze: no frame yet, or one still on its way in (the
         first appearance, a reveal). A frame on its way out is one, kept at the fade it is drawn at."""
-        if self._sync is None or self._mode_transition_phase == "failed":
+        phase = self.mode_change.phase
+        if self._sync is None or phase == "failed":
             return False
-        if self._mode_transition_phase == "recovering":
+        if phase == "recovering":
             recovery = self._worker_recovery
             return recovery is None or recovery["held"] is None or bool(recovery["done"])
-        return (self._mode_transition_phase in ("waiting_target", "fading_in")
+        return (phase in ("waiting_target", "fading_in")
                 or getattr(self._controller.logical_mailbox, "last_taken", None) is None
                 or self._activation_scene_fade() < 1.0)
 
     def _at_work(self) -> bool:
         """Whether ``nothing_plays`` finds the picture unfinished: not shown in full yet, or changing."""
-        return (self._owes_paused_frame() or self._mode_transition_phase in ("fading_out", "recovering")
+        return (self._owes_paused_frame() or self.mode_change.phase in ("fading_out", "recovering")
                 or self.full_display.fading)
 
     def _park_on_shown_frame(self) -> None:
@@ -447,7 +459,7 @@ class VisualizerPark:
         self._session_ended = True
         # Also a session never opened: configured while the displays are off (``configure``'s ``open_session``).
         self._renew_on_worker = self._renew_on_worker or link is not None
-        self._abandon_worker_commit()
+        self.mode_change.drop_uncommitted()           # the outgoing activation is the one renewed
         # The frame stays on screen, frozen, unless the displays went dark (A7-L3); also under a warm park (the
         # Settings session's), whose frame is shown though ``_unparked`` is already False.
         on_screen = PARK_REASON_DISPLAY_POWER not in self._park_reasons
@@ -458,7 +470,7 @@ class VisualizerPark:
             if recovery is not None and recovery["held"] is not None and not recovery["done"]:
                 # A recovery fading its held frame out: at the renewal the fade goes on from the fade drawn now,
                 # its clock restarting on the new session's first publication (never a jump to hidden).
-                recovery["fade_from"] = float(self._mode_transition_fade)
+                recovery["fade_from"] = float(self.mode_change.fade)
                 recovery["started_at"] = None
         else:
             recovery = self._worker_recovery
@@ -469,10 +481,6 @@ class VisualizerPark:
             elif self._sync is not None:
                 self._stand_empty_in_the_dark()
             self._drop_recovery_hold()                # a recovery's held frame too (A7-L3)
-        if self._mode_transition_phase == "fading_out":
-            self._pending_mode_activation = None          # never committed: the outgoing activation is the one renewed
-        if self._preparation_held and self._pending_mode_activation is None:
-            self._release_preparation()                   # prepared for a request that is gone: nothing kept while parked
         self._begin_worker_recovery(on_screen=on_screen)
         if self._worker_recovery is not None:
             # A renewal always reveals (fade in), also with nothing held: the displays were off, or this owner was
@@ -517,7 +525,7 @@ class VisualizerPark:
         self._unparked = True
         self._say_whether_it_runs()
         self.full_display.project_overlays()
-        if self._worker_recovery is None and self._sync is not None and self._mode_transition_phase != "failed":
+        if self._worker_recovery is None and self._sync is not None and self.mode_change.phase != "failed":
             self._begin_worker_recovery()             # none began at the session's end (a phase that had none then)
         else:
             self._rearm_recovery_deadline()           # the recovery's deadline runs from the renewal
@@ -591,10 +599,10 @@ class VisualizerPark:
         """The displays went off (C7): the frame on screen is presented once more, hidden, where nobody can see it go.
         Left as it was drawn, the return showed it frozen until the renewed session's first frame cut it to nothing
         before its own fade in."""
-        if self._mode_transition_fade <= 0.0 and not self._resume_blend:
+        if self.mode_change.fade <= 0.0 and not self._resume_blend:
             return                                    # hidden already (a mode change, a reveal that had not begun)
         self._resume_blend = False
-        self._mode_transition_fade = 0.0
+        self.mode_change.fade = 0.0
         try:
             self._present_held(shown, int(revision) + 1)
         except Exception:

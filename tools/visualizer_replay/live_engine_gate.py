@@ -135,7 +135,7 @@ class _Tap:
 def offline_spectrum_view() -> dict:
     """The ``VIS_SET_VIEW`` payload of the canonical offline card: the drawn card's motion span the Spectrum display
     filter needs before capture. The product's owner declares it from the drawn route before its worker session's first
-    step (``QuickDisplayVisualizerOwner._start_logical_runtime``, and ahead of a switch to Spectrum); a rig that has no
+    step (``QuickDisplayVisualizerOwner.start_logical_runtime``, and ahead of a switch to Spectrum); a rig that has no
     owner declares the code-owned offline card the same way (as ``live_engine_cost`` does)."""
     from core.framed_view import VIEW_MESSAGE_VERSION
     from rendering.quick.visualizer.framed_view import resolve_spectrum_motion_span_px

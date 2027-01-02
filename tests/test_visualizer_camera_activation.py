@@ -90,17 +90,17 @@ def test_hidden_preset_activation_rebases_motion_before_first_target_capture(mon
                   thread_manager=None,process_supervisor=None,playing=True,logical_tick_state=NS(),
                   display_motion_span_px=None,set_display_motion_span_px=lambda _:None,
                   render_bridge=NS(discard_pending=lambda:None))
-    from tests._display_manager_doubles import bare_visualizer_owner
+    from tests._display_manager_doubles import bare_visualizer_owner, visualizer_request
 
     owner=bare_visualizer_owner()
     owner._controller=controller
     owner._host=visualizer_host_double(bind_visualizer_render_source=lambda *a,**kw:object())
-    owner._pending_mode_activation=dict(kind='preset',mode=MODE,settings_model=object(),
-        resolved_activation=object(),technical_cache={MODE:{}},logical_kwargs={},presentation_kwargs=target)
+    visualizer_request(owner,'fading_out',MODE,kind='preset',inputs=dict(settings_model=object(),
+        resolved_activation=object(),technical_cache={MODE:{}},logical_kwargs={},presentation_kwargs=target))
     import importlib
-    owner_module=importlib.import_module('widgets.spotify_visualizer.quick_display_visualizer_owner')
+    change_module=importlib.import_module('widgets.spotify_visualizer.visualizer_mode_change')
     monkeypatch.setattr(__import__('core.authored_clock').authored_clock,'authored_clock_source',lambda:100.)
-    monkeypatch.setattr(owner_module,'apply_logical_configuration',
+    monkeypatch.setattr(change_module,'apply_logical_configuration',
         lambda _controller,**kw:apply_presentation_vis_mode_kwargs(state,kw['presentation_kwargs']))
     captures=[]
     def start():
@@ -108,8 +108,8 @@ def test_hidden_preset_activation_rebases_motion_before_first_target_capture(mon
         assert state._view_orbit_inertia is None
         captures.append(vo.apply_view_orbit_motion(state,MODE,target,100.))
         captures.append(vo.apply_view_orbit_motion(state,MODE,target,101.))
-    owner._start_logical_runtime=start
-    owner._activate_pending_mode(10.)
+    owner.start_logical_runtime=start
+    owner.mode_change._make(10.)
     assert captures[0]['extruded_bubble_turn']==pytest.approx(.15)
     delta=.02 if held!='none' else .05 if auto_enabled else 0.
     assert captures[1]['extruded_bubble_turn']==pytest.approx(.15+delta)

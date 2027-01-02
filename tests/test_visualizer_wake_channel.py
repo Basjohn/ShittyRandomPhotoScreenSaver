@@ -310,7 +310,7 @@ def test_the_owner_runs_on_a_session_that_opened_its_wake_pipe_by_name(qt_app, n
         assert len(rig.published) > presented + 20                 # woken through the session's own end
         stand_in.worker._close_session()                           # the session ends behind the owner's back
         _pump(rig, 20.0, until=lambda: owner._worker is not first and owner._worker is not None
-              and owner._worker.configured and owner._mode_transition_phase == "idle")
+              and owner._worker.configured and owner.mode_change.phase == "idle")
         assert owner._worker is not None and owner._worker is not first
         assert len(named_pipes.opened) == len(named_pipes.released) == 2 and not named_pipes.live
     finally:

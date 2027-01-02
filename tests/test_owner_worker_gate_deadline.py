@@ -14,25 +14,25 @@ from widgets.spotify_visualizer import quick_display_visualizer_owner as owner_m
 
 
 def test_the_replay_raises_the_deadline_to_a_hang_bound_and_restores_it():
-    product = owner_module._ACTIVATION_TRANSACTION_DEADLINE_MS
+    product = owner_module.visualizer_mode_change.ACTIVATION_DEADLINE_MS
     with gate.replay_hang_deadline():
-        assert owner_module._ACTIVATION_TRANSACTION_DEADLINE_MS > product
-        assert owner_module._ACTIVATION_TRANSACTION_DEADLINE_MS >= 60_000     # minutes of load, not seconds
-    assert owner_module._ACTIVATION_TRANSACTION_DEADLINE_MS == product
+        assert owner_module.visualizer_mode_change.ACTIVATION_DEADLINE_MS > product
+        assert owner_module.visualizer_mode_change.ACTIVATION_DEADLINE_MS >= 60_000     # minutes of load, not seconds
+    assert owner_module.visualizer_mode_change.ACTIVATION_DEADLINE_MS == product
 
 
 def test_the_deadline_comes_back_when_the_replay_raises():
-    product = owner_module._ACTIVATION_TRANSACTION_DEADLINE_MS
+    product = owner_module.visualizer_mode_change.ACTIVATION_DEADLINE_MS
     with pytest.raises(RuntimeError):
         with gate.replay_hang_deadline():
             raise RuntimeError("replay failed")
-    assert owner_module._ACTIVATION_TRANSACTION_DEADLINE_MS == product
+    assert owner_module.visualizer_mode_change.ACTIVATION_DEADLINE_MS == product
 
 
 def test_a_shorter_bound_never_lowers_the_products_deadline():
-    product = owner_module._ACTIVATION_TRANSACTION_DEADLINE_MS
+    product = owner_module.visualizer_mode_change.ACTIVATION_DEADLINE_MS
     with gate.replay_hang_deadline(1):
-        assert owner_module._ACTIVATION_TRANSACTION_DEADLINE_MS == product
+        assert owner_module.visualizer_mode_change.ACTIVATION_DEADLINE_MS == product
 
 
 def test_every_logical_replay_runs_under_the_hang_bound():

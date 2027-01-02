@@ -29,20 +29,17 @@ from typing import Any, Callable, Mapping
 from core.logging.logger import get_logger, is_viz_diagnostics_enabled
 from core.authored_clock import authored_now
 from widgets.spotify_visualizer.logical_edges import (
-    ActivationProgress,
-    LogicalRuntimeNotJoined,
     DEFAULT_LOGICAL_HZ,
     admit_engine_start,
-    apply_logical_configuration,
     apply_playback_edge,
     apply_sound_source,
-    commit_logical_activation,
     configure_logical_controller,
     park_logical_side,
     prepare_engine_start,
     release_engine_started_parked,
     start_logical_cadence,
 )
+from widgets.spotify_visualizer import visualizer_mode_change
 from widgets.spotify_visualizer.visualizer_full_display import VisualizerFullDisplay
 from widgets.spotify_visualizer.visualizer_host import VisualizerHost
 from widgets.spotify_visualizer.visualizer_park import (
@@ -52,8 +49,6 @@ from widgets.spotify_visualizer.visualizer_place import PlannedOrigin, StoredPla
 logger = get_logger(__name__)
 
 _MODE_TRANSITION_HALF_DURATION_S = 0.25
-# A slow publication on waking from silence may stretch a fade, never spend the whole half in one frame.
-_RESUME_FADE_STEP = 1.0 / 8.0
 # Authored first-appearance reveal for the visualizer scene fade. The whole
 # visualizer (card + GL content) eases up from zero once per activation so it
 # never snaps in when its heavy first frame lands outside the coordinated
@@ -61,25 +56,8 @@ _RESUME_FADE_STEP = 1.0 / 8.0
 # authority; the generation startup-reveal gate is a separate root multiplicand.
 # The native route (``rendering.quick.visualizer.native_route``) fades its item in and out over it too.
 ACTIVATION_SCENE_FADE_DURATION_S = 1.3
-# A ``prepared_reveal`` target stays hidden while the render thread prepares its renderer on
-# the hidden frames (one spaced unit each, ``QuickVisualizerRenderHost``), so its first-use
-# compile and allocation land behind the fade; past this it reveals anyway and the renderer
-# finishes on its first visible frame, as before (a window that renders nothing cannot strand
-# the activation or its completion).
-_PREPARED_REVEAL_DEADLINE_S = 1.5
 # So long a Visualizer may take to its first drawn frame before its card says that it is being prepared.
 _SAY_PREPARING_AFTER_S = 1.0
-# One Qt GUI-thread single-shot guard per REQUEST, not a polling/display ticker.
-# It protects all transition phases, including no logical publication at all.
-# Actual prepared-reveal deadline above is shorter and remains unchanged.
-_ACTIVATION_TRANSACTION_DEADLINE_MS = 6000
-# A target is slow but alive when it made progress since the deadline was armed (or last extended): the render thread
-# completed a preparation unit for it (one unit can be a multi-second driver link, and the GUI thread waits in Qt's
-# sync for it, so the overdue single-shot fires the moment the link returns, R-180), or the engine published a newer
-# frame of its activation (on the worker also before the commit's reply arrives: the session applies the commit at
-# once and draws the target, a busy GUI or a loaded machine only delays the reply). Such a deadline is extended, at
-# most this many times; a target with no progress in a whole window fails as before (one fenced reconstruction).
-_SLOW_TARGET_DEADLINE_EXTENSIONS = 4
 
 
 def _shared_beat_engine(bar_count: int) -> Any:
@@ -147,34 +125,18 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             int(host.screen_index)
         )
         self._place = VisualizerPlace(self, card_shadow_kwargs, committed_layout_profile_resolver, planned_origin_resolver)
-        self._edit_layout_profile_activator = edit_layout_profile_activator
+        self._mode_change = visualizer_mode_change.VisualizerModeChange(
+            self, switch_edit_profile=edit_layout_profile_activator, report_failure=transition_failure_callback)
         self._transition_clock = transition_clock or time.perf_counter
         self._place_followed = False                  # ``_redraw_at_place`` is on its way
         self._transition_half_duration_s = max(
             0.0, float(transition_half_duration_s)
         )
-        self._mode_transition_phase = "idle"
-        self._mode_transition_started_at = 0.0
-        self._mode_transition_fade = 1.0
-        self._paced_reveal = False
-        # (mode, activation id) the waiting target's reveal holds for, and since when.
-        self._preparing_activation: tuple[str, int] | None = None
-        # (activation, its preparation units last seen, when they last advanced): the reveal's liveness bound.
-        self._preparing_progress: tuple[tuple[str, int], int, float] | None = None
-        # (request serial, the target's progress at the last deadline (preparation units, newest frame revision),
-        # extensions): slow-but-alive deadline state.
-        self._deadline_liveness: tuple[int | None, tuple[int, int], int] = (None, (0, 0), 0)
-        self._waiting_target_since = 0.0
         # ``None`` until the owner first starts: any presentation resolved before
         # then is fully opaque (never hidden). Once armed, the authored scene
         # fade eases 0 -> 1 over ``ACTIVATION_SCENE_FADE_DURATION_S`` sampled
         # against the same clock the mode-transition fade already uses.
         self._activation_fade_started_at: float | None = None
-        self._pending_mode_activation: dict[str, Any] | None = None
-        self._transition_failure_callback = transition_failure_callback
-        self._transition_request_serial = 0
-        self._transition_deadline: Any = None         # the open request's (``_arm_transition_deadline``)
-        self._transition_recovery_issued = False
         self._sync: Any = None
         self._publication_wake: Any = None
         self._configured = False
@@ -210,15 +172,10 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         self._in_sync_present = False
         self._worker_playback_edges = 0                 # counted for the reactivity diagnostics alone
         self._playback_lease: Any = None                # who says whether music plays (``follow_playback``)
-        # A mode preparation this owner started (``native_route.prepare_mode``), released once its transition settles.
-        self._preparation_held = False
         self._first_preparation_held = False            # plan 13.2t: the first mode's, released at retire if never taken
-        # Slice 5.5: a hidden activation's commit in flight (its reply binds the target), and the recovery's deadline
-        # stage (0 none, 1 the replacement, 2 after the fallback).
-        self._worker_commit: dict[str, Any] | None = None
+        # The recovery's deadline: its stage (0 none, 1 the replacement, 2 after the fallback), and which one counts.
         self._recovery_stage = 0
-        # The fade a crossfade's fade-out starts from: the fade drawn at the request (1.0 whenever the owner is idle).
-        self._fade_out_from = 1.0
+        self._recovery_serial = 0
         # The reader's frame completion (the reflected wallpaper, per session, released with it: audit 8, A8-L1).
         self._frame_completion: Any = None
 
@@ -234,8 +191,8 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             return False
         if self._host.visualizer_item.renderer_prepared(identity.mode_id, identity.activation_id):
             return True
-        return owed.given_up(now, self._target_preparation_progress(), self._target_preparation_running(),
-                             _PREPARED_REVEAL_DEADLINE_S)
+        return owed.given_up(now, *self._mode_change.target_preparation(),
+                             visualizer_mode_change.PREPARED_REVEAL_DEADLINE_S)
 
     @property
     def render_identity(self) -> Any:
@@ -260,6 +217,11 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         """The card over its whole display, a move to another one, and the neighbour kept ready for it."""
         return self._full_display
 
+    @property
+    def mode_change(self) -> visualizer_mode_change.VisualizerModeChange:
+        """Another mode or preset: the request, its fades, its deadline."""
+        return self._mode_change
+
     def now(self) -> float:
         """The clock of every fade of this Visualizer."""
         return float(self._transition_clock())
@@ -273,17 +235,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
     @property
     def is_settled(self) -> bool:
         """No change of mode or preset and no recovery is under way."""
-        return self._mode_transition_phase == "idle"
-
-    @property
-    def is_change_requested(self) -> bool:
-        """A change of mode or preset waits for its turn or is under way."""
-        return self._pending_mode_activation is not None
-
-    @property
-    def arriving_mode_id(self) -> str:
-        """The mode whose card is the next one: a commit in flight brings its target, else the mode there is."""
-        return self._controller.mode_id if self._worker_commit is None else self._worker_commit["target"]
+        return self._mode_change.phase == "idle"
 
     @property
     def is_configured(self) -> bool:
@@ -300,6 +252,11 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
     @property
     def is_started(self) -> bool:
         return self._started
+
+    @property
+    def link(self) -> Any:
+        """The session of the engine's process that runs this Visualizer (``EngineWorkerLink``). None: it runs here."""
+        return self._worker
 
     @property
     def is_retired(self) -> bool:
@@ -350,7 +307,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             thread_manager=thread_manager,
             process_supervisor=process_supervisor,
             playing=playing,
-            refresh_presentation=self._refresh_backdrop,
+            refresh_presentation=self.refresh_backdrop,
         )
 
         self._configured = True
@@ -372,7 +329,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         except Exception:
             logger.exception("[SPOTIFY_VIS] Could not start the first mode's preparation")
 
-    def _refresh_backdrop(self) -> None:
+    def refresh_backdrop(self) -> None:
         """Keep the reflected wallpaper (``backdrop.py``) while the active mode reflects it (its
         descriptor's ``backdrop_setting`` above zero, on a tier with reflections), nothing
         otherwise: made once per displayed photograph, here on the GUI thread (~1.4 ms at 4K)."""
@@ -420,13 +377,9 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             # else binds now.
             self._render_identity = None
         else:
-            self._render_identity = self._host.bind_visualizer_render_source(
-                self._controller,
-                engine_generation=int(engine_generation),
-                activation_id=int(activation_id),
-            )
+            self.bind_identity(engine_generation, activation_id)
         self._bind_view()
-        self._refresh_backdrop()
+        self.refresh_backdrop()
         from widgets.spotify_visualizer.quick_presentation_sync import (
             QuickVisualizerPresentationSync,
             QuickVisualizerPublicationWake,
@@ -436,7 +389,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             self._controller,
             resolve_presentation=self._place.resolve_ordinary_presentation,
             commit_presentation=self._place.apply_presentation,
-            request_present=self._request_retained_present,
+            request_present=self.request_present,
             resolve_screen_index=lambda: int(self._host.screen_index),
         )
         self._publication_wake = QuickVisualizerPublicationWake(self.sync_present)
@@ -454,7 +407,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         self._view_bound = True
         self._host.bind_visualizer_view(
             controller.set_custom_viewport_override, framed_view_sink=controller.set_framed_view,
-            motion_span_sink=controller.set_display_motion_span_px, environment_listener=self._refresh_backdrop,
+            motion_span_sink=controller.set_display_motion_span_px, environment_listener=self.refresh_backdrop,
             place_listener=self._follow_place)
         # Resolve the exact prospective drawn record before producer start.
         # Waiting for the first logical publication would race worker ticks.
@@ -509,13 +462,13 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         """
 
         sync = self._sync
-        if self._retired or sync is None or self._mode_transition_phase != "idle":
+        if self._retired or sync is None or not self.is_settled:
             return False
         if self._worker is not None and self._worker_identity is None:
             return False                              # the engine worker's identity is not bound yet
         return sync.admit_latest_at_sync()
 
-    def _request_retained_present(self) -> None:
+    def request_present(self) -> None:
         """Request one retained visualizer sync after a new revision is published.
 
         Wired into QuickVisualizerPresentationSync so each successful publication
@@ -658,7 +611,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             self._bind_view()
             if self._worker is not None:
                 self._worker.send_view(force=True)
-            self._refresh_backdrop()      # the new display's own photograph
+            self.refresh_backdrop()      # the new display's own photograph
             self._controller.logical_mailbox.set_trace_screen_index(int(host.screen_index))
             # Visualizer presentation is publication-driven, not display-pacer
             # driven. The one logical mailbox wake stays bound to this owner and
@@ -711,171 +664,20 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
     def presentation_fades(self) -> dict[str, float]:
         """The opacities of a record made now, by their names in it."""
         # Blend complete, premultiplied pictures. Attenuating the mode as well would reintroduce the dip.
-        fade, mix = self._mode_transition_fade, 1.0
+        fade, mix = self._mode_change.fade, 1.0
         if self._resume_blend:
             fade, mix = 1.0, fade * fade * (3.0 - 2.0 * fade)
         return {"scene_fade": self._activation_scene_fade(), "content_fade": fade, "resume_mix": mix}
-
-    def _signal_transition_failure(self, reason: str) -> None:
-        """Escalate an unrecoverable activation once through generation-fenced reload.
-
-        No alternate renderer, Settings write or retry scheduler is created.
-        The existing display-recreation authority reconstructs the last
-        committed layout rather than promoting an incomplete Edit transaction.
-        """
-        if self._retired or self._transition_recovery_issued:
-            return
-        self._transition_recovery_issued = True
-        previous_phase = self._mode_transition_phase
-        self._mode_transition_phase = "failed"
-        pending = self._pending_mode_activation
-        logger.error(
-            "[SPOTIFY_VIS] [MODE_ACTIVATION_FAIL] reason=%s phase=%s "
-            "controller_mode=%s target=%s render_identity=%s; "
-            "requesting committed-runtime reconstruction",
-            reason, previous_phase,
-            self._controller.mode_id,
-            None if pending is None else pending["mode"], self._render_identity,
-        )
-        callback = self._transition_failure_callback
-        if callback is not None:
-            try:
-                callback(str(reason))
-            except Exception:
-                logger.exception("[SPOTIFY_VIS] Activation reconstruction request failed")
 
     @property
     def _runtime_generation(self) -> Any:
         """The display generation that owns this owner's delayed work.
 
         ``ThreadManager.single_shot`` reads it from a bound method's owner, so the
-        generation's ``cancel_scheduled_single_shots`` edge cancels the transition
-        deadline with the rest of its callbacks.
+        generation's ``cancel_scheduled_single_shots`` edge cancels it with the rest
+        of its callbacks.
         """
         return None if self._host is None else self._host.runtime_generation
-
-    def _arm_transition_deadline(self) -> None:
-        """One bounded single-shot per activation; successful ones expire inert.
-
-        Without this, a target which never publishes a fresh logical frame
-        leaves waiting_target permanently hidden, and Edit Save/Cancel permanently
-        refused. No frame-driven or periodic timeout service can solve silence.
-        The deadline is a ``ThreadManager.single_shot`` on a bound method (held
-        weakly, tagged with this owner's display generation), so retiring the
-        generation cancels it (AC-10); it is cancelled where its request ends, and
-        the request serial fences one that is on its way already.
-        """
-        self._drop_transition_deadline()
-        if self._transition_failure_callback is None:
-            return
-        from core.threading.manager import ThreadManager
-
-        self._transition_deadline = ThreadManager.single_shot(
-            _ACTIVATION_TRANSACTION_DEADLINE_MS,
-            self._on_transition_deadline,
-            self._transition_request_serial,
-        )
-
-    def _drop_transition_deadline(self) -> None:
-        deadline, self._transition_deadline = self._transition_deadline, None
-        if deadline is not None:
-            deadline.cancel()
-
-    def _on_transition_deadline(self, serial: int) -> None:
-        if self._retired or self._transition_request_serial != serial:
-            return
-        phase = self._mode_transition_phase
-        if phase == "idle":
-            return
-        if phase == "fading_out":
-            # The outgoing logical owner was never stopped. Abandon the
-            # uncommitted request and restore its opacity, without a reload.
-            self._pending_mode_activation = None
-            self._mode_transition_phase = "idle"
-            self._mode_transition_started_at = 0.0
-            self._mode_transition_fade = self._fade_out_from
-            try:
-                self._full_display.reapply()
-                self._request_retained_present()
-            except Exception:
-                logger.exception("[SPOTIFY_VIS] Could not restore stalled outgoing scene")
-                self._signal_transition_failure("fade_out_restore_failed")
-            else:
-                logger.error("[SPOTIFY_VIS] Cancelled stalled fade-out while outgoing mode remained live")
-            return
-        if phase in ("waiting_target", "fading_in") and self._slow_target_alive(serial):
-            # Hidden (or fading in) and still being prepared: keep the faded frame and wait, never reload.
-            units, revision = self._deadline_liveness[1]
-            logger.warning(
-                "[SPOTIFY_VIS] Activation slow but alive phase=%s mode=%s: %d preparation unit(s) completed, newest "
-                "target frame revision %d; deadline extended (%d/%d)", phase, self._controller.mode_id,
-                units, revision, self._deadline_liveness[2], _SLOW_TARGET_DEADLINE_EXTENSIONS,
-            )
-            self._arm_transition_deadline()
-            return
-        self._signal_transition_failure("deadline:" + phase)
-
-    def _target_preparation_progress(self) -> int:
-        """Preparation units the render thread completed for the committed target (0 while it is not bound)."""
-        if self._worker is not None and self._worker_commit is not None:
-            return 0                                  # the engine worker has not committed the target yet
-        identity = self._render_identity
-        if identity is None:
-            return 0
-        item = self._host.visualizer_item
-        return int(item.renderer_preparation_progress(identity.mode_id, identity.activation_id))
-
-    def _target_preparation_running(self) -> bool:
-        """True while a preparation unit of the committed target runs off the render thread (ABI 59: a warm unit priming
-        on the native core's job thread, seconds when cold, with no completed unit meanwhile)."""
-        if self._worker is not None and self._worker_commit is not None:
-            return False
-        identity = self._render_identity
-        if identity is None:
-            return False
-        item = self._host.visualizer_item
-        return bool(item.renderer_preparation_running(identity.mode_id, identity.activation_id))
-
-    def _target_frame_progress(self) -> int:
-        """The newest logical revision the engine produced for the activation's target (0 while none): its progress
-        edges. Bound (in process from the commit, on the worker from the commit's reply): the newest revision the render
-        bridge admitted for the bound identity (the bridge admits only that identity's frames). On the worker before
-        the reply: the session's newest frame, when it is the target mode's and not the outgoing activation's (the
-        session applied the commit at once and draws the target; a busy GUI or a loaded machine delays the reply)."""
-        controller = self._controller
-        commit = self._worker_commit
-        if self._worker is not None and commit is not None:
-            publication = controller.logical_mailbox.peek()
-            state = None if publication is None else publication.state
-            if state is None or str(state.mode_id) != commit["target"]:
-                return 0
-            if (int(state.engine_generation), int(state.activation_id)) == self._worker_identity:
-                return 0
-            return int(publication.revision)
-        identity = self._render_identity
-        bridge = controller.render_bridge
-        if identity is None or bridge.identity != identity:
-            return 0
-        return int(bridge.last_revision)
-
-    def _slow_target_alive(self, serial: int) -> bool:
-        """True (and the window's progress recorded) when the target advanced since the last deadline: a preparation
-        unit its render completed, a unit priming off the render thread now (ABI 59), or a newer frame the engine
-        published for it."""
-        seen_serial, seen, extensions = self._deadline_liveness
-        if seen_serial != serial:
-            seen, extensions = (0, 0), 0
-        try:
-            progress = (self._target_preparation_progress(), self._target_frame_progress())
-            running = self._target_preparation_running()
-        except Exception:
-            logger.exception("[SPOTIFY_VIS] Could not read the target's progress")
-            return False
-        advanced = running or any(now > before for now, before in zip(progress, seen))
-        if not advanced or extensions >= _SLOW_TARGET_DEADLINE_EXTENSIONS:
-            return False
-        self._deadline_liveness = (serial, progress, extensions + 1)
-        return True
 
     def sync_present(self) -> bool:
         published = self._sync_present_owed()
@@ -943,7 +745,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         now = self.now()
         if (published and taken is not None and self._park_frame_owed is owed
                 and owed.settled(taken.state, now, shown=(
-                    appeared and self._mode_transition_phase == "idle" and not self._full_display.fading
+                    appeared and self.is_settled and not self._full_display.fading
                     and not self._awaits_waking and self._paused_frame_drawn(owed, now)))):
             self._park_on_shown_frame()
         return published
@@ -955,10 +757,10 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         try:
             return self._sync_present_transaction()
         except Exception:
-            if self._mode_transition_phase == "idle":
+            if self.is_settled:
                 raise
             logger.exception("[SPOTIFY_VIS] Retained visualizer mode activation failed")
-            self._signal_transition_failure("activation_exception")
+            self._mode_change.fail("activation_exception")
             return False
         finally:
             if on_worker:
@@ -969,17 +771,15 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
     def _sync_present_transaction(self) -> bool:
         if self._retired or self._sync is None:
             return False
-        phase = self._mode_transition_phase
+        change = self._mode_change
+        phase = change.phase
         if phase == "idle":
-            if self._preparation_held:
-                # The request settled, committed (its program took what it needed while fading in) or abandoned:
-                # nothing prepared for it is kept (audit 8 Dec, M1).
-                self._release_preparation()
+            change.release_prepared()
             if self._first_preparation_held and self._first_preparation_settled():
                 self._release_first_preparation()
             if self._worker is not None and self._worker_identity is None:
                 return False                          # the engine worker's identity is not bound yet (its reply is)
-            published = self._sync.sync_latest()
+            published = self.present_latest()
             if published and self._first_shown is not None:
                 call, self._first_shown = self._first_shown(), None
                 if call is not None:
@@ -991,93 +791,47 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             return False
         if phase == "recovering":
             return self._sync_recovery(self.now())
+        return change.present(self.now())
 
-        now = self.now()
-        elapsed = max(0.0, now - self._mode_transition_started_at)
-        duration = self._reveal_duration_s()
-        progress = 1.0 if duration <= 0.0 else min(1.0, elapsed / duration)
-        if phase == "fading_out":
-            self._mode_transition_fade = self._fade_out_from * (1.0 - progress)
-            published = self._sync.sync_latest()
-            # Do not replace the source until the retained item has consumed an
-            # outgoing snapshot at zero content opacity. This keeps identity and
-            # presentation atomic even when logical and GUI opportunities skew.
-            if progress >= 1.0 and published:
-                self._activate_pending_mode(now)
-            return published
+    # What the change of mode asks for (``visualizer_mode_change.py``) ----------------------------------------------
 
-        if phase == "waiting_target":
-            # The old source is already hidden and retired. Keep the target
-            # hidden until its canonical engine activation has produced a fresh
-            # logical frame; then start the authored 250 ms reveal.
-            #
-            # Exception: a presentation-owned-idle mode (Spectrum) whose playback
-            # is idle produces its resting scene from presentation, not from engine
-            # ticks. The tick side already publishes that idle while deliberately
-            # keeping the fresh-source fence armed for later reactive authority
-            # (tick_pipeline). Honor the same capability here so the paused idle
-            # reveal is not stranded waiting for an engine frame that only arrives
-            # on playback. The fence stays armed; only the reveal proceeds.
-            if (
-                (self._controller.logical_tick_state._waiting_for_fresh_engine_frame if self._worker is None
-                 else self._worker_waiting_for_fresh_frame())
-                and not self._target_reveals_paused_idle_without_engine_frame()
-            ):
-                return self._sync.sync_latest()
-            published = self._sync.sync_latest()
-            if published and self._target_renderer_preparing(now):
-                return published
-            if published:
-                self._mode_transition_phase = "fading_in"
-                self._mode_transition_started_at = now
-                self._mode_transition_fade = 0.0
-                self._paced_reveal = self._quiet_drawn or self._resume_blend
-            return published
+    def present_latest(self) -> bool:
+        """The newest frame to the scene, at the fades as they are now. Whether there was one."""
+        return self._sync.sync_latest()
 
-        if phase == "fading_in":
-            previous = self._mode_transition_fade
-            if self._paced_reveal and duration > 0.0 and progress > previous + _RESUME_FADE_STEP:
-                progress = previous + _RESUME_FADE_STEP
-                self._mode_transition_started_at = now - progress * duration
-            self._mode_transition_fade = progress
-            published = self._sync.sync_latest()
-            if not published and self._paced_reveal:
-                self._mode_transition_fade = previous
-            # Persistence/action completion follows a fully visible target
-            # snapshot, never merely elapsed wall time.
-            if progress >= 1.0 and published:
-                pending = self._pending_mode_activation
-                self._pending_mode_activation = None
-                self._drop_transition_deadline()
-                self._mode_transition_phase = "idle"
-                self._mode_transition_started_at = 0.0
-                self._mode_transition_fade = 1.0
-                self._resume_blend = False
-                if self._recovery_stage and self._worker is not None and self._worker_failures:
-                    # An engine-worker recovery's replacement session is fully revealed (its first presentable frame
-                    # faded in): it proved itself, so the two-strike rule starts again (checkpoint audit 10, A10-L4). A
-                    # second strike is now a failure before a recovery completes; an isolated failure hours later (a
-                    # fail-closed run of failed steps during a device change, a crash) recovers again instead of
-                    # leaving the worker for the run, up to the run's recovery limit (A11-M1: each recovery takes one
-                    # of ``engine_worker_link.MAX_RECOVERIES_PER_RUN``, so a failure that recurs after every reveal
-                    # ends in process). A recovery revealed after the fallback (stage 2) runs in process.
-                    logger.info("[SPOTIFY_VIS][ENGINE_WORKER] Recovery completed; the failure count starts again "
-                                "mode=%s", self._controller.mode_id)
-                    self._worker_failures = 0
-                self._recovery_stage = 0              # an engine-worker recovery's reveal completed
-                callback = None if pending is None else pending.get("on_complete")
-                if callable(callback):
-                    try:
-                        callback(self._controller.mode_id)
-                    except Exception:
-                        # Completion persists mode/preset ownership. A partial
-                        # persistence failure must not masquerade as a healthy
-                        # newly-visible target. Reconstruct from Settings once.
-                        logger.exception("[SPOTIFY_VIS] Activation completion persistence failed")
-                        self._signal_transition_failure("completion_failed")
-            return published
+    def wake_presentation(self) -> None:
+        """What has arrived is presented now, also where no frame follows that would say so."""
+        if self._publication_wake is not None:
+            self._publication_wake.request()
 
-        raise RuntimeError(f"unknown visualizer mode transition phase: {phase}")
+    def bind_identity(self, generation: int, activation_id: int) -> None:
+        """What the scene draws from now on: this activation of the controller's mode and no other."""
+        self._render_identity = self._host.bind_visualizer_render_source(
+            self._controller, engine_generation=int(generation), activation_id=int(activation_id))
+
+    def take_activation(self, inputs: Mapping[str, Any], identity: tuple[int, int]) -> None:
+        """The session runs ``inputs`` under ``identity`` from now on: what a replacement of it is given."""
+        self._activation_inputs = dict(inputs)
+        self._worker_identity = identity
+
+    def content_revealed(self) -> None:
+        """A hidden picture has come in full, whoever hid it. An engine-worker recovery's replacement session proved
+        itself by that, so the two-strike rule starts again (checkpoint audit 10, A10-L4). A second strike is now a
+        failure before a recovery completes; an isolated failure hours later (a fail-closed run of failed steps during
+        a device change, a crash) recovers again instead of leaving the worker for the run, up to the run's recovery
+        limit (A11-M1: each recovery takes one of ``engine_worker_link.MAX_RECOVERIES_PER_RUN``, so a failure that
+        recurs after every reveal ends in process). A recovery revealed after the fallback (stage 2) runs in process."""
+        self._resume_blend = False
+        if self._recovery_stage and self._worker is not None and self._worker_failures:
+            logger.info("[SPOTIFY_VIS][ENGINE_WORKER] Recovery completed; the failure count starts again "
+                        "mode=%s", self._controller.mode_id)
+            self._worker_failures = 0
+        self._recovery_stage = 0
+
+    def fail_session(self, link: Any, reason: str) -> None:
+        """What ``link``'s session was sent failed: a broken contract holds the picture, anything else replaces it."""
+        if link is self._worker and not self._fail_closed_on_worker_contract(link):
+            self._on_engine_worker_failed(reason)
 
     def set_edit_orbit_publication_callback(
         self, callback: Callable[[Any, Any], None] | None,
@@ -1086,357 +840,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         if self._sync is not None and not self._retired:
             self._sync.set_authored_view_publication_callback(callback)
 
-    def _reveal_waits_for_renderer(self, target: str) -> bool:
-        """Whether ``target``'s reveal waits for its prepared renderer (``_target_renderer_preparing``): a
-        ``prepared_reveal`` mode, or one the native route draws (audit M1): the core's records after a build make its
-        pipelines and draw nothing, so its fade starts on the core's first drawn frame, never on an empty card (Bubble
-        and Devcurve popped in unfaded after a fade over nothing). The same bounded wait; no other preparation."""
-        from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
-
-        if get_visualizer_mode_descriptor(target).prepared_reveal:
-            return True
-        return bool(self._host.visualizer_item.renderer_reveals_on_drawn_frame(target))
-
-    def _target_renderer_preparing(self, now: float) -> bool:
-        """True while a ``prepared_reveal`` target's renderer is still preparing (bounded)."""
-        activation = self._preparing_activation
-        if activation is None:
-            return False
-        item = self._host.visualizer_item
-        # The bound runs from the last preparation unit the render thread completed, not only from the commit: a
-        # long unit (a cold driver link holds this GUI thread in Qt's sync for its whole length, R-180) must not
-        # reveal the target into the rest of its compiles on visible frames. No progress for the bound: reveal. A unit
-        # priming off the render thread (ABI 59: a cold compile on the job thread, the GUI live meanwhile) is progress
-        # for as long as it runs.
-        progress = int(item.renderer_preparation_progress(*activation))
-        running = bool(item.renderer_preparation_running(*activation))
-        seen = self._preparing_progress
-        if seen is None or seen[0] != activation or seen[1] != progress or running:
-            seen = (activation, progress, now if progress or running else self._waiting_target_since)
-            self._preparing_progress = seen
-        if now - max(self._waiting_target_since, seen[2]) < _PREPARED_REVEAL_DEADLINE_S:
-            if not item.renderer_prepared(*activation):
-                return True
-        else:
-            logger.info(
-                "[SPOTIFY_VIS] Revealing %s before its renderer prepared (%.1f s)",
-                activation[0],
-                _PREPARED_REVEAL_DEADLINE_S,
-            )
-        self._preparing_activation = None
-        return False
-
-    def _target_reveals_paused_idle_without_engine_frame(self) -> bool:
-        """True when the active target may reveal its paused idle with no engine frame.
-
-        A presentation-owned-idle mode (Spectrum) builds its resting scene from
-        presentation rather than engine ticks, so while playback is idle its reveal
-        must not wait for a fresh engine frame (which only arrives on playback).
-        Playing targets, and modes whose idle is engine-driven, are unaffected.
-
-        Until the engine worker has answered a change, the mode here is still the old one, and so are the frames
-        that arrive: none of them is the target's resting scene.
-        """
-        controller = self._controller
-        if controller.playing or self._worker_commit is not None:
-            return False
-        from widgets.spotify_visualizer import mode_capabilities
-
-        return mode_capabilities.has_presentation_owned_idle_scene(
-            controller.mode_id
-        )
-
-    def request_mode_change(self, target_mode: str, **activation: Any) -> bool:
-        """Begin one retained crossfade into another mode (``activation``: ``_request_visualizer_activation``'s)."""
-
-        return self._request_visualizer_activation(kind="mode", target_mode=target_mode, **activation)
-
-    def request_preset_change(self, target_mode: str, **activation: Any) -> bool:
-        """Begin one retained preset activation in the mode that is shown."""
-
-        return self._request_visualizer_activation(kind="preset", target_mode=target_mode, **activation)
-
-    def _request_visualizer_activation(
-        self,
-        *,
-        kind: str,
-        target_mode: str,
-        settings_model: Any,
-        resolved_activation: Any,
-        technical_cache: Mapping[str, Mapping[str, Any]],
-        logical_kwargs: Mapping[str, Any],
-        presentation_kwargs: Mapping[str, Any],
-        on_complete: Callable[[str], None] | None = None,
-    ) -> bool:
-        """Admit one mode or preset activation into the shared transaction."""
-
-        if self._retired or not self._started:
-            return False
-        from core.settings.visualizer_mode_registry import (
-            coerce_visualizer_mode_id,
-            is_mode_active,
-            is_mode_available_on_backend,
-        )
-
-        requested = str(target_mode or "").strip().lower()
-        target = coerce_visualizer_mode_id(requested)
-        # A mode without a renderer on this backend is never activated (D10 point 2; every mode has one on OpenGL).
-        if target != requested or not is_mode_active(target) or not is_mode_available_on_backend(target):
-            return False
-        current = self._controller.mode_id
-        # Standing still because nothing plays (or just woken from it, its held frame on screen), it takes the request
-        # and starts it when the renewed session is hidden (``_begin_kept_request``): one fade out, one fade in.
-        kept = self._mode_transition_phase == "recovering" and self._pending_mode_activation is None and (
-            self._session_ended and self._park_reasons == {PARK_REASON_NOTHING_PLAYS} or self.returning)
-        if (target != current) != (kind == "mode") or self._mode_transition_phase != "idle" and not kept:
-            return False
-        self._pending_mode_activation = {
-            "kind": kind,
-            "mode": target,
-            "settings_model": settings_model,
-            "resolved_activation": resolved_activation,
-            "technical_cache": dict(technical_cache),
-            "logical_kwargs": dict(logical_kwargs),
-            "presentation_kwargs": dict(presentation_kwargs),
-            "on_complete": on_complete,
-            "kept": kept,
-        }
-        if kept:
-            self._prepare_requested_mode(target, current)
-            logger.info("[SPOTIFY_VIS] Quick %s activation requested %s -> %s while it stands still", kind, current,
-                        target)
-            self.stir()
-            return True
-        # The fade-out starts from the fade drawn now (1.0 in process, and after every completed engine-worker
-        # recovery since audit 8's A8-M2; kept so a request can never flash a hidden frame back in).
-        self._fade_out_from = float(self._mode_transition_fade)
-        self._mode_transition_phase = "fading_out"
-        self._mode_transition_started_at = self.now()
-        self._transition_request_serial += 1
-        self._transition_recovery_issued = False
-        try:
-            self._arm_transition_deadline()
-        except Exception:
-            # A GUI with no effective deadline cannot safely admit a potentially
-            # infinite hidden transition. Leave the previous source untouched.
-            self._pending_mode_activation = None
-            self._mode_transition_phase = "idle"
-            self._mode_transition_fade = self._fade_out_from
-            logger.exception("[SPOTIFY_VIS] Rejected transition without a bounded recovery guard")
-            return False
-        logger.info(
-            "[SPOTIFY_VIS] Quick %s activation requested %s -> %s",
-            kind,
-            current,
-            target,
-        )
-        self._prepare_requested_mode(target, current)
-        return True
-
-    def _prepare_requested_mode(self, target: str, current: str) -> None:
-        """Step 6: the incoming mode's first-entry work (imports, resource decodes) starts on a worker thread now, under
-        the outgoing fade, instead of on this thread when its program is built."""
-        if target == current:
-            return
-        try:
-            from rendering.quick.visualizer.native_route import prepare_mode
-
-            self._preparation_held = prepare_mode(target, self._controller.thread_manager) or self._preparation_held
-            if self._worker is not None and not self._worker.closed:
-                self._worker.prepare_mode(target)          # and in the engine's process, which steps it
-        except Exception:
-            logger.exception("[SPOTIFY_VIS] Could not start %s's preparation", target)
-
-    def _begin_kept_request(self, now: float) -> None:
-        """The held frame has faded out and the renewed session stands hidden: the request made while the Visualizer
-        stood still is committed here, as after its own fade-out, and its reveal is the renewal's. Refused, the mode
-        there was is revealed instead."""
-        self._pending_mode_activation["kept"] = False
-        self._recovery_stage = 0                      # the request's own deadline bounds the rest
-        self._transition_request_serial += 1
-        self._transition_recovery_issued = False
-        try:
-            self._arm_transition_deadline()
-            self._activate_pending_mode(now)
-        except Exception:
-            logger.exception("[SPOTIFY_VIS] The activation requested while nothing played failed")
-            self._signal_transition_failure("activation_exception")
-            return
-        if self._mode_transition_phase == "idle":
-            self._await_target(now)
-            self._recovery_stage = 1
-            self._rearm_recovery_deadline()
-
-    def _activate_pending_mode(self, now: float) -> None:
-        """Commit the hidden target with one engine transaction and one runtime."""
-
-        pending = self._pending_mode_activation
-        if pending is None:
-            raise RuntimeError("visualizer mode transition has no target activation")
-        controller = self._controller
-        target = pending["mode"]
-        outgoing_mode = str(controller.mode_id)
-        kind = pending["kind"]
-        edit_profile_switched = False
-        # The Edit profile projection is fallible (QML, persisted payload, and
-        # display bindings). Validate/project it while the outgoing logical
-        # runtime is still alive and hidden. A failure here must NOT strand a
-        # stopped old runtime with an undelivered new mesh. The retained render
-        # identity remains the outgoing one until the target is configured.
-        if kind == "mode":
-            from core.settings.visualizer_mode_registry import get_visualizer_layout_profile
-            if get_visualizer_layout_profile(target) != get_visualizer_layout_profile(outgoing_mode):
-                activator = self._edit_layout_profile_activator
-                if activator is not None:
-                    try:
-                        if not activator(target):
-                            raise RuntimeError("active CUSTOM edit profile switch was refused")
-                        edit_profile_switched = True
-                    except Exception:
-                        logger.exception(
-                            "[SPOTIFY_VIS] Edit profile preflight FAILED source=%s target=%s; "
-                            "outgoing logical runtime still active", outgoing_mode, target,
-                        )
-                        self._pending_mode_activation = None
-                        self._drop_transition_deadline()
-                        self._mode_transition_phase = "idle"
-                        self._mode_transition_fade = 1.0
-                        return
-        if self._worker is not None:
-            self._activate_pending_mode_on_worker(now, pending, kind=kind, target=target, outgoing_mode=outgoing_mode,
-                                                  edit_profile_switched=edit_profile_switched)
-            return
-        progress = ActivationProgress()
-        outgoing_motion_span = controller.display_motion_span_px
-
-        def configure(**values: Any) -> None:
-            apply_logical_configuration(controller, refresh_presentation=self._refresh_backdrop, **values)
-
-        def change_layout_profile(profile_target: str) -> None:
-            # The logical runtime is stopped and the target is still hidden.
-            # Drop any unread old-mode snapshot before switching geometry so
-            # it cannot be rejected later as a one-frame stale presentation.
-            controller.render_bridge.discard_pending()
-            progress.step = "activate_committed_profile"
-            # Edit's target profile was already projected/validated
-            # BEFORE stopping the outgoing logical runtime. Never
-            # repeat a fallible QML projection inside this transaction.
-            self._place.activate_committed_layout_profile(profile_target)
-
-        def recover(activation_step: str) -> bool:
-            # Inside the failed transaction, before it ends. Qt's GUI callback
-            # boundary may otherwise discard the Python traceback, leaving only
-            # an invisible Visualizer and a stopped logical runtime. Record the
-            # exact failed transaction stage.
-            controller.set_display_motion_span_px(outgoing_motion_span)
-            logger.exception(
-                "[SPOTIFY_VIS] Hidden %s activation FAILED step=%s "
-                "source=%s target=%s; retained Edit Save must refuse",
-                kind, activation_step, outgoing_mode, target,
-            )
-            if kind == "mode" and str(controller.mode_id) == outgoing_mode:
-                try:
-                    if edit_profile_switched and self._edit_layout_profile_activator is not None:
-                        self._edit_layout_profile_activator(outgoing_mode)
-                    if edit_profile_switched:
-                        self._place.activate_committed_layout_profile(outgoing_mode)
-                    self._start_logical_runtime()
-                except Exception:
-                    logger.exception(
-                        "[SPOTIFY_VIS] Could not restore outgoing logical mode=%s", outgoing_mode,
-                    )
-                else:
-                    # Recovery is event-owned: no new fade timer, no polling,
-                    # no Settings write, and no half-switched Edit transaction.
-                    self._pending_mode_activation = None
-                    self._drop_transition_deadline()
-                    self._mode_transition_started_at = 0.0
-                    self._mode_transition_fade = 1.0
-                    self._mode_transition_phase = "idle"
-                    logger.warning(
-                        "[SPOTIFY_VIS] Restored outgoing mode after failed hidden "
-                        "activation source=%s target=%s", outgoing_mode, target,
-                    )
-                    return True
-            self._mode_transition_phase = "failed"
-            return False
-
-        # One logical activation commit (``logical_edges``), shared with the
-        # engine worker's session: runtime stop, engine transaction, target
-        # configuration, reset, pending identity.
-        try:
-            committed = commit_logical_activation(
-                controller,
-                kind=kind,
-                target=target,
-                settings_model=pending["settings_model"],
-                resolved_activation=pending["resolved_activation"],
-                technical_cache=pending["technical_cache"],
-                logical_kwargs=pending["logical_kwargs"],
-                presentation_kwargs=pending["presentation_kwargs"],
-                progress=progress,
-                on_layout_profile_change=change_layout_profile,
-                configure=configure,
-                recover=recover,
-            )
-        except LogicalRuntimeNotJoined:
-            if edit_profile_switched and self._edit_layout_profile_activator is not None:
-                self._edit_layout_profile_activator(outgoing_mode)
-            self._mode_transition_phase = "failed"
-            raise
-        except Exception:
-            # ``prepare``: the runtime stop itself raised (unchanged state);
-            # ``transaction``: ``recover`` already ran.
-            if progress.stage == "begin":
-                self._mode_transition_phase = "failed"
-            elif progress.stage == "bind":
-                logger.exception(
-                    "[SPOTIFY_VIS] Hidden %s activation FAILED step=%s "
-                    "source=%s target=%s; retained Edit Save must refuse",
-                    kind, progress.step, outgoing_mode, target,
-                )
-                self._mode_transition_phase = "failed"
-            raise
-        if committed is None:
-            return                                   # restored the outgoing mode
-        generation, activation_id = committed
-
-        try:
-            self._bind_target(target, generation, activation_id, now)
-            self._start_logical_runtime()
-        except Exception:
-            logger.exception(
-                "[SPOTIFY_VIS] Hidden %s activation FAILED step=bind_fresh_target "
-                "source=%s target=%s; retained Edit Save must refuse",
-                kind, outgoing_mode, target,
-            )
-            self._mode_transition_phase = "failed"
-            raise
-        self._await_target(now)
-        logger.info(
-            "[SPOTIFY_VIS] Quick %s activation committed mode=%s generation=%s activation=%s",
-            kind,
-            target,
-            generation,
-            activation_id,
-        )
-
-    def _await_target(self, now: float) -> None:
-        """The target stands hidden until its first presentable frame."""
-        self._waiting_target_since = now
-        self._mode_transition_phase = "waiting_target"
-        self._mode_transition_started_at = 0.0
-        self._mode_transition_fade = 0.0
-
-    def _bind_target(self, target: str, generation: int, activation_id: int, now: float) -> None:
-        """The hidden target's committed identity binds render admission, and its reveal waits for its renderer."""
-        self._render_identity = self._host.bind_visualizer_render_source(
-            self._controller, engine_generation=generation, activation_id=activation_id)
-        self._preparing_activation = (target, activation_id) if self._reveal_waits_for_renderer(target) else None
-        self._preparing_progress = None
-        self._waiting_target_since = now
-
-    def _start_logical_runtime(self, *, interval_s: float | None = None) -> None:
+    def start_logical_runtime(self, *, interval_s: float | None = None) -> None:
         # The cadence owner (``logical_edges.start_logical_cadence``; the engine worker's session paces itself with
         # the same one).
         if self._controller.mode_id == 'spectrum':
@@ -1475,7 +879,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             self._activation_fade_started_at = self.now()
             self._started = True
             self._say_whether_it_runs()
-            self._start_logical_runtime(interval_s=interval_s)
+            self.start_logical_runtime(interval_s=interval_s)
             if release_engine_started_parked(engine, display_on=self._unparked,
                                              engine_acquired=self._engine_acquired):
                 # Started while the displays are off: the runtime started parked;
@@ -1492,9 +896,9 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
 
     # ------------------------------------------- the engine worker (native core P2b, work order 5 slices 5.2 and 5.5)
     # Every control edge below is sent and never awaited (``engine_worker_link``: replies and failures arrive as queued
-    # events on this GUI thread). An edge that needs a reply's identity proceeds on that event: the configure's engine
-    # identity binds render admission (``_on_worker_configured``), a hidden activation's committed identity binds the
-    # target (``_on_worker_committed``). Failures always arrive as events (never inside the edge that caused them), so
+    # events on this GUI thread). The configure's reply brings the engine identity that binds render admission
+    # (``_on_worker_configured``); another mode's or preset's is the change's (``visualizer_mode_change.py``).
+    # Failures always arrive as events (never inside the edge that caused them), so
     # the failure path never re-enters an edge in flight (A7-L2).
 
     def _configure_on_engine_worker(self, inputs: dict[str, Any], *, playing: bool) -> bool:
@@ -1516,7 +920,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
                            "mode=%s", str(exc), controller.mode_id)
             return False
         link_module.configure_presentation_side(
-            controller, activation=inputs, playing=playing, refresh_presentation=self._refresh_backdrop,
+            controller, activation=inputs, playing=playing, refresh_presentation=self.refresh_backdrop,
             thread_manager=None, process_supervisor=None,         # the controller has them
         )
         self._adopt_engine_worker_session(link, inputs)
@@ -1531,7 +935,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         from widgets.spotify_visualizer.engine_worker_link import configure_presentation_side
 
         configure_presentation_side(self._controller, activation=inputs, playing=playing,
-                                    refresh_presentation=self._refresh_backdrop,
+                                    refresh_presentation=self.refresh_backdrop,
                                     thread_manager=None, process_supervisor=None)
         self._activation_inputs = dict(inputs)
         self._renew_on_worker = True
@@ -1545,7 +949,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         no longer waits for the heartbeat (twice, with the resend) or for ever."""
         from core.threading.manager import ThreadManager
 
-        ThreadManager.single_shot(_ACTIVATION_TRANSACTION_DEADLINE_MS, self._on_first_configure_deadline,
+        ThreadManager.single_shot(visualizer_mode_change.ACTIVATION_DEADLINE_MS, self._on_first_configure_deadline,
                                   int(link.label_namespace))
 
     def _on_first_configure_deadline(self, namespace: int) -> None:
@@ -1559,8 +963,8 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             return
         logger.error("[SPOTIFY_VIS][ENGINE_WORKER] The first configure was not answered in %d ms; disabling the worker "
                      "for this run and running in process mode=%s",
-                     _ACTIVATION_TRANSACTION_DEADLINE_MS, self._controller.mode_id)
-        self._fall_back_in_process(f"configure unanswered in {_ACTIVATION_TRANSACTION_DEADLINE_MS} ms",
+                     visualizer_mode_change.ACTIVATION_DEADLINE_MS, self._controller.mode_id)
+        self._fall_back_in_process(f"configure unanswered in {visualizer_mode_change.ACTIVATION_DEADLINE_MS} ms",
                                    count_for_run=True)
 
     def _open_engine_worker_session(self, inputs: dict[str, Any]) -> Any:
@@ -1639,8 +1043,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
                 self._finish_worker_recovery(now)
         elif self._sync is not None:
             self._bind_replacement(identity, now, reveal=False)       # also a first bind that waited for this reply
-        if self._publication_wake is not None:
-            self._publication_wake.request()          # a frame that arrived before the identity is presented now
+        self.wake_presentation()                      # a frame that arrived before the identity
 
     def _on_layout_metrics_written(self) -> None:
         """The controller's layout-metrics observer (engine worker only): one queued send per GUI turn, or, inside a
@@ -1682,155 +1085,6 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         except Exception as exc:
             self._on_engine_worker_failed(f"play edge: {exc}")
 
-    def _worker_waiting_for_fresh_frame(self) -> bool:
-        """``waiting_target`` on the engine worker: the session's tick state is the worker's, so the target's
-        newest frame says it (a current-identity frame the tick marked presentable). Always waiting while the target's
-        identity is not bound yet (a hidden activation's commit or a replacement's configure unanswered)."""
-        if self._worker_commit is not None or self._worker_identity is None:
-            return True
-        publication = self._controller.logical_mailbox.peek()
-        if publication is None:
-            return True
-        logical = publication.state
-        identity = self._controller.render_identity
-        return not (identity is not None and logical is not None and bool(logical.present_frame)
-                    and int(logical.engine_generation) == identity.engine_generation
-                    and int(logical.activation_id) == identity.activation_id
-                    and str(logical.mode_id) == identity.mode_id)
-
-    def _activate_pending_mode_on_worker(self, now: float, pending: dict[str, Any], *, kind: str, target: str,
-                                         outgoing_mode: str, edit_profile_switched: bool) -> None:
-        """The hidden activation commit on the engine worker: ``VIS_SET_MODE`` sent (applied at once in the session:
-        the owner's ``commit_logical_activation`` there), the target kept hidden; the reply's committed identity binds
-        the target and configures its presentation (``_on_worker_committed``). A same-mode preset or settings change is
-        a whole re-activation of the session, by P2 5.4's decision (it resets the engine's smoothing and floor, so a
-        logical delta that kept them would change reactivity; only presentation state travels as a delta)."""
-        from core.settings.visualizer_mode_registry import get_visualizer_layout_profile
-
-        controller = self._controller
-        inputs = {key: pending[key] for key in ("settings_model", "resolved_activation", "technical_cache",
-                                                 "logical_kwargs", "presentation_kwargs")}
-        link = self._worker
-        profile_changed = kind == "mode" and (get_visualizer_layout_profile(target)
-                                              != get_visualizer_layout_profile(outgoing_mode))
-        from widgets.spotify_visualizer.logical_edges import VIEW_RECORD_ATTRS
-
-        state = controller.presentation_state
-        commit = {"link": link, "kind": kind, "target": target, "outgoing": outgoing_mode, "inputs": inputs,
-                  "outgoing_motion_span_px": controller.display_motion_span_px,
-                  "profile_changed": profile_changed, "edit_profile_switched": edit_profile_switched,
-                  # The main side's view records as the commit is sent: one the GUI thread replaces before the reply
-                  # (a camera key meanwhile) is newer than the session's commit and is kept (A8-L2).
-                  "view_records": {attr: getattr(state, attr, None) for attr in VIEW_RECORD_ATTRS}}
-        self._worker_commit = commit
-        self._await_target(now)
-        try:
-            if profile_changed:
-                # The hidden transaction's profile switch, before the session commits the target: its configuration and
-                # first tick read the target's committed layout metrics, as in process (sent now, before VIS_SET_MODE).
-                controller.render_bridge.discard_pending()
-                # The discarded snapshot was the fade-out's last, at zero content opacity, published in this same GUI
-                # turn: the render item never consumed it and still retains the frame before it. In process the
-                # target's identity is bound in this turn, which drops that frame at the next sync; here the identity
-                # waits for the reply, so the outgoing frame is dropped explicitly (R-184).
-                self._host.drop_visualizer_retained_frame()
-                self._place.activate_committed_layout_profile(target)
-            if target == 'spectrum':
-                # Target ticks precede the GUI reply; preserve the actual expanded
-                # route/style/DPR as well as target policy/profile/orientation.
-                from rendering.quick.visualizer.framed_view import resolve_spectrum_motion_span_px
-                prospective = self._full_display.resolve_motion(target)
-                controller.set_display_motion_span_px(resolve_spectrum_motion_span_px(prospective))
-            if profile_changed or target == 'spectrum':
-                link.send_view(force=True)
-            link.set_mode(target, inputs,
-                          on_committed=lambda identity, records, _commit=commit: self._on_worker_committed(
-                              _commit, identity, records),
-                          on_failed=lambda failure, _commit=commit: self._on_worker_commit_failed(_commit, failure))
-        except Exception as exc:
-            self._on_worker_commit_failed(commit, exc)
-
-    def _on_worker_committed(self, commit: dict[str, Any], identity: tuple[int, int],
-                             view_records: Mapping[str, Any] | None = None) -> None:
-        """GUI thread, ``VIS_SET_MODE``'s reply: the target's committed identity (and the session's view records as
-        its commit left them). The main side's presentation of the target, bound for that identity; the target stays
-        hidden until its first presentable frame (``waiting_target``)."""
-        from widgets.spotify_visualizer.engine_worker_link import configure_presentation_side
-
-        if commit is not self._worker_commit or commit["link"] is not self._worker or self._retired:
-            return
-        self._worker_commit = None
-        controller = self._controller
-        kind, target, inputs = commit["kind"], commit["target"], commit["inputs"]
-        generation, activation_id = int(identity[0]), int(identity[1])
-        now = self.now()
-        if kind == "mode":
-            controller.set_mode(target)
-        if commit["link"].bar_count is not None:
-            controller.bar_count = commit["link"].bar_count  # the target's technical config, as in process (A7-M2)
-        configure_presentation_side(controller, activation=inputs, playing=controller.playing,
-                                    refresh_presentation=self._refresh_backdrop,
-                                    thread_manager=None, process_supervisor=None)
-        if kind == "preset":
-            from widgets.spotify_visualizer.view_orbit import local_view_record, rebase_view_orbit_motion
-
-            # One arming owner (A8-L2): the session's commit rebased the motion and armed Auto Rotate (as the
-            # in-process commit does, once, at its own time); the main side adopts those records instead of arming
-            # again at the reply, which stepped the turn back by the reply's latency. The rebase here only drops the
-            # GUI's own drag tail and inertia; a record the GUI replaced since the commit was sent is newer and stays
-            # (it is forwarded as any edit is).
-            state = controller.presentation_state
-            before = commit["view_records"]
-            current = {attr: getattr(state, attr, None) for attr in before}
-            rebase_view_orbit_motion(state, now)
-            adopted = {attr: value for attr, value in (view_records or {}).items()
-                       if attr in before and current[attr] is before[attr]}
-            for attr, value in adopted.items():
-                setattr(state, attr, local_view_record(state, value))
-            commit["link"].adopt_presentation_inputs(adopted)
-        self._activation_inputs = dict(inputs)
-        self._worker_identity = (generation, activation_id)
-        self._bind_target(target, generation, activation_id, now)
-        logger.info("[SPOTIFY_VIS] Quick %s activation committed mode=%s generation=%s activation=%s (engine worker)",
-                    kind, target, generation, activation_id)
-        if self._publication_wake is not None:
-            self._publication_wake.request()
-
-    def _on_worker_commit_failed(self, commit: dict[str, Any], failure: Exception) -> None:
-        """GUI thread: the hidden activation's commit failed (the session closed: A6-M2). The outgoing profiles are
-        restored and the session's failure path runs; the frame stays at the fade it was drawn at (A7-L1: the
-        completed fade-out drew it at 0, so nothing flashes back)."""
-        if commit is not self._worker_commit:
-            return
-        if commit['link'] is self._worker and self._fail_closed_on_worker_contract(commit['link']):
-            return
-        # Text only: a logged exception object keeps its traceback, whose frames hold this owner in the record.
-        logger.error("[SPOTIFY_VIS][ENGINE_WORKER] Hidden %s activation FAILED source=%s target=%s: %s: %s",
-                     commit["kind"], commit["outgoing"], commit["target"], type(failure).__name__, str(failure))
-        self._abandon_worker_commit()
-        if commit["link"] is self._worker:
-            self._on_engine_worker_failed(f"activation failed: {failure}")
-
-    def _abandon_worker_commit(self) -> None:
-        """An uncommitted (or unanswered) hidden activation is dropped: the outgoing Edit and layout profiles are
-        restored and the request is gone (the outgoing activation is the one a recovery replaces)."""
-        commit, self._worker_commit = self._worker_commit, None
-        if commit is None:
-            return
-        outgoing = commit["outgoing"]
-        if commit["edit_profile_switched"] and self._edit_layout_profile_activator is not None:
-            try:
-                self._edit_layout_profile_activator(outgoing)
-            except Exception:
-                logger.exception("[SPOTIFY_VIS] Could not restore the outgoing Edit profile mode=%s", outgoing)
-        if commit["profile_changed"]:
-            try:
-                self._place.activate_committed_layout_profile(outgoing)
-            except Exception:
-                logger.exception("[SPOTIFY_VIS] Could not restore the outgoing layout profile mode=%s", outgoing)
-        self._controller.set_display_motion_span_px(commit['outgoing_motion_span_px'])
-        self._pending_mode_activation = None
-
     def _on_engine_worker_lost(self, link: Any, reason: str) -> None:
         """GUI thread (an event): a reply failed, a correlation was cancelled, or the session's wake pipe ended. A
         first session whose configure never succeeded leaves the activation in process (not counted for the run);
@@ -1866,10 +1120,10 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
                          refused['sequence'], refused['reason'])
         else:
             return False
-        self._abandon_worker_commit()
         # Held, but not for ever: a change under way keeps its deadline, which reloads the display and brings the old mode
         # back.
-        self._mode_transition_phase = 'failed'
+        self._mode_change.undo_sent()
+        self._mode_change.hold_failed()
         self._worker_identity = None
         link.retire()
         return True
@@ -1895,15 +1149,13 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         from widgets.spotify_visualizer import engine_worker_link as link_module
 
         link, self._worker = self._worker, None
-        self._abandon_worker_commit()
+        change = self._mode_change
+        change.drop_uncommitted()
         self._hold_for_recovery(link.mailbox)
         link.retire()
         self._worker_failures += 1
-        if self._mode_transition_phase == "failed":
+        if change.phase == "failed":
             return                                   # one fenced reconstruction request already owns recovery
-        if self._mode_transition_phase == "fading_out":
-            # The request never committed: the outgoing activation is the one replaced.
-            self._pending_mode_activation = None
         if self._worker_failures == 1 and not link_module.worker_disabled_for_run():
             if not link_module.claim_recovery_for_run():
                 # The run's recoveries are spent (A11-M1): a failure that recurs after every completed reveal would
@@ -1931,7 +1183,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             return
         held = getattr(mailbox, "last_taken", None) if mailbox is not None else None
         if held is not None:
-            self._recovery_held = (held, float(self._mode_transition_fade))
+            self._recovery_held = (held, float(self._mode_change.fade))
 
     def _present_held(self, held: Any, revision: int) -> bool:
         """Present ``held`` (a frame already shown) once more at the content fade set now."""
@@ -1941,7 +1193,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
                 held.state, presentation, logical_revision=revision):
             return False
         commit(presentation)
-        self._request_retained_present()
+        self.request_present()
         return True
 
     def _stand_empty_in_the_dark(self) -> None:
@@ -1963,7 +1215,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             recovery["held"] = None
             recovery["done"] = True
             recovery["reveal"] = True
-            self._mode_transition_fade = 0.0
+            self._mode_change.fade = 0.0
 
     def _fall_back_in_process(self, reason: str, *, count_for_run: bool = True) -> None:
         """Leave the engine worker (contained: a fallback that raises never escapes into the edge's caller, Media's or
@@ -1973,7 +1225,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         except Exception:
             logger.exception("[SPOTIFY_VIS][ENGINE_WORKER] The in-process fallback failed (%s)", reason)
             self._worker_recovery = None
-            self._signal_transition_failure("engine_worker_fallback_failed")
+            self._mode_change.fail("engine_worker_fallback_failed")
 
     def _fall_back_in_process_unguarded(self, reason: str, *, count_for_run: bool = True) -> None:
         """The current activation configured, bound and (if started) started in process, exactly as the host binding
@@ -1984,7 +1236,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         from widgets.spotify_visualizer.technical_config import resolve_technical_config
 
         link, self._worker = self._worker, None
-        self._abandon_worker_commit()
+        self._mode_change.undo_sent()        # one still fading out goes on, here
         if link is not None:
             self._hold_for_recovery(link.mailbox)
             link.retire()
@@ -2010,7 +1262,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             presentation_kwargs=inputs["presentation_kwargs"],
             technical_config=resolve_technical_config(inputs["technical_cache"], controller.mode_id),
             playing=False,
-            refresh_presentation=self._refresh_backdrop,
+            refresh_presentation=self.refresh_backdrop,
             thread_manager=None,                      # the controller has them
             process_supervisor=None,
         )
@@ -2025,14 +1277,13 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             engine = prepare_engine_start(controller)
 
             admit_engine_start(controller, engine, on_acquired=self._on_engine_acquired, commit_playback=self.set_playing)
-            self._start_logical_runtime()
+            self.start_logical_runtime()
             if release_engine_started_parked(engine, display_on=self._unparked,
                                              engine_acquired=self._engine_acquired):
                 self._engine_acquired = False
         identity = self.engine_identity()
         now = self.now()
-        if (self._worker_recovery is None and self._mode_transition_phase == "fading_out"
-                and self._pending_mode_activation is not None):
+        if self._worker_recovery is None and self._mode_change.phase == "fading_out" and self._mode_change.is_requested:
             self._recovery_held = None                # a change asked before the worker's first answer goes on in process
             self._bind_replacement(identity, now, reveal=False)
             return
@@ -2049,11 +1300,12 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         from the fade it was drawn at, then reveal the replacement as an activation does (hidden until it publishes a
         presentable frame, then faded in) once its identity is known (``_on_worker_configured`` or the fallback). With
         nothing held (or the displays off) there is no fade: the replacement is bound, hidden when anything was shown
-        or an activation was in flight. Never vanishes. Bounded: the recovery deadline is armed (``_on_recovery_deadline``)
-        and the request serial is bumped, so a crossfade deadline armed earlier cannot fire into it (A7-M3)."""
+        or an activation was in flight. Never vanishes. Bounded by the recovery's own deadline
+        (``_on_recovery_deadline``); a change's is taken back, so it cannot fire into it (A7-M3)."""
+        change = self._mode_change
         self._resume_blend = False
         held, self._recovery_held = self._recovery_held, None
-        if self._sync is None or self._mode_transition_phase == "failed":
+        if self._sync is None or change.phase == "failed":
             return
         recovery = self._worker_recovery
         if recovery is not None:
@@ -2062,16 +1314,13 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         visible = self._unparked if on_screen is None else on_screen
         if not visible:
             held = None
-        reveal = (held is not None or self._mode_transition_phase != "idle" or self._mode_transition_fade < 1.0
-                  or not visible)
+        reveal = held is not None or change.phase != "idle" or change.fade < 1.0 or not visible
         publication, fade_from = held if held is not None else (None, 0.0)
         self._worker_recovery = {"held": publication, "revision": int(publication.revision) if publication else 0,
                                  "started_at": None, "fade_from": fade_from, "identity": None, "reveal": reveal,
                                  "done": publication is None}
-        self._mode_transition_phase = "recovering"
-        self._mode_transition_started_at = 0.0
-        self._transition_request_serial += 1
-        self._drop_transition_deadline()
+        change.begin_recovery()
+        self._recovery_serial += 1
         self._recovery_stage = 1
         self._renewing = False                        # a failure's recovery; a renewal says so itself
         self._arm_recovery_deadline()
@@ -2083,51 +1332,48 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         if recovery["reveal"]:
             self._bind_replacement(recovery["identity"], now, reveal=True)
             self._full_display.renewal_paced(now)
-            pending = self._pending_mode_activation
-            if pending is not None and pending.get("kept"):
-                self._begin_kept_request(now)
+            if self._mode_change.is_kept:
+                self._recovery_stage = 0              # the change's own deadline bounds the rest
+                if not self._mode_change.begin_kept(now):
+                    self._recovery_stage = 1          # refused: the mode there was is what comes back
+                    self._rearm_recovery_deadline()
                 return
             # The reveal has its own deadline (A8-M1): the serial moves on, so the failure's shot is inert and a slow
             # but healthy replacement gets the whole window from here, not what is left of the failure's.
-            self._transition_request_serial += 1
+            self._recovery_serial += 1
             self._arm_recovery_deadline()
         else:
             self._bind_replacement(recovery["identity"], now, reveal=False)
-            self._mode_transition_phase = "idle"
+            self._mode_change.end_recovery()
             self._recovery_stage = 0
 
     def _bind_replacement(self, identity: tuple[int, int], now: float, *, reveal: bool) -> None:
-        controller = self._controller
-        controller.close_render_admission()       # a replacement may reuse the old identity; its revisions restart
-        if reveal and (self._quiet_drawn or self._resume_blend):
-            # A cold renderer can spend the first records preparing. Give it the same bounded wait as a mode swap
-            # so the fade cannot run over an empty card and leave the first drawn frame fully bright.
-            self._bind_target(controller.mode_id, int(identity[0]), int(identity[1]), now)
-            self._await_target(now)
-            return
-        self._render_identity = self._host.bind_visualizer_render_source(
-            controller, engine_generation=int(identity[0]), activation_id=int(identity[1]))
-        self._preparing_activation = None
+        self._controller.close_render_admission()       # a replacement may reuse the old identity; its revisions restart
+        # A cold renderer can spend the first records preparing. Where the picture comes back over a dimmed or frozen
+        # one it gets the same bounded wait as another mode's, so the fade cannot run over an empty card and leave the
+        # first drawn frame fully bright.
+        self._mode_change.bind_target(*identity, now, waits_for_renderer=reveal and self.reveal_is_paced)
         if reveal:
-            self._await_target(now)
+            self._mode_change.await_target(now)
 
     def _sync_recovery(self, now: float) -> bool:
         """``recovering``: a same-view Vulkan resume goes straight to the fresh stream under the frozen
         composite. Otherwise each replacement publication paces one step of the held frame's fade-out (the replacement's
         frame is taken, never shown); once faded out (or with nothing held), the replacement is bound and revealed as
         soon as its identity is known."""
-        recovery = self._worker_recovery
+        recovery, change = self._worker_recovery, self._mode_change
         if recovery is None:
-            self._mode_transition_phase = "idle"
+            change.end_recovery()
+            self._recovery_serial += 1               # nor is its deadline anybody's
             return False
         if recovery["done"]:
             if recovery["identity"] is not None:
                 self._finish_worker_recovery(now)
-                return self._sync.sync_latest()
+                return self.present_latest()
             return False
         if ((recovery.get("blend") or self._quiet_drawn and self._controller.playing)
                 and self._renewing and recovery["started_at"] is None
-                and self._pending_mode_activation is None and not self._full_display.fading
+                and not change.is_requested and not self._full_display.fading
                 and recovery["fade_from"] == 1.0):
             from rendering.quick.bootstrap import quick_backend_api
 
@@ -2138,7 +1384,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
                     return False
                 self._resume_blend = True
                 self._finish_worker_recovery(now)
-                return self._sync.sync_latest()
+                return self.present_latest()
         publication = self._controller.logical_mailbox.take()
         if publication is None:
             return False
@@ -2148,21 +1394,21 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         duration = self._transition_half_duration_s
         elapsed = max(0.0, now - recovery["started_at"])
         progress = 1.0 if duration <= 0.0 else min(1.0, elapsed / duration)
-        previous = self._mode_transition_fade
+        previous = change.fade
         if self._quiet_drawn and duration > 0.0 and recovery["fade_from"] > 0.0:
-            limit = 1.0 - previous / recovery["fade_from"] + _RESUME_FADE_STEP
+            limit = 1.0 - previous / recovery["fade_from"] + visualizer_mode_change.RESUME_FADE_STEP
             if progress > limit:
                 progress = limit
                 recovery["started_at"] = now - progress * duration
         if progress < 1.0:
-            self._mode_transition_fade = float(recovery["fade_from"]) * (1.0 - progress)
+            change.fade = float(recovery["fade_from"]) * (1.0 - progress)
             recovery["revision"] += 1
             published = self._present_held(recovery["held"], recovery["revision"])
             if not published and self._quiet_drawn:
-                self._mode_transition_fade = previous
+                change.fade = previous
             return published
         recovery["done"] = True
-        self._mode_transition_fade = 0.0
+        change.fade = 0.0
         if recovery["identity"] is not None:
             self._finish_worker_recovery(now)
         return True
@@ -2171,18 +1417,18 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
 
     def _arm_recovery_deadline(self) -> None:
         """One generation-fenced single-shot per recovery stage (the transaction deadline's machinery, never a poll),
-        fenced by the request serial; never armed while the displays are off or the session is ended for a park (a
+        fenced by its own serial; never armed while the displays are off or the session is ended for a park (a
         parked replacement publishes nothing: the unpark, or the renewal, arms it)."""
         if self._retired or not self._unparked or self._session_ended:
             return
         from core.threading.manager import ThreadManager
 
-        ThreadManager.single_shot(_ACTIVATION_TRANSACTION_DEADLINE_MS, self._on_recovery_deadline,
-                                  self._transition_request_serial)
+        ThreadManager.single_shot(visualizer_mode_change.ACTIVATION_DEADLINE_MS, self._on_recovery_deadline,
+                                  self._recovery_serial)
 
     def _rearm_recovery_deadline(self) -> None:
-        if self._recovery_stage and self._mode_transition_phase in ("recovering", "waiting_target"):
-            self._transition_request_serial += 1
+        if self._recovery_stage and self._mode_change.phase in ("recovering", "waiting_target"):
+            self._recovery_serial += 1
             self._arm_recovery_deadline()
 
     def _on_recovery_deadline(self, serial: int) -> None:
@@ -2190,32 +1436,31 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         owner falls back in process once (counted for the run); the in-process runtime's publications pace the held
         frame's fade and the reveal, under a second deadline. Second (now in process): a reveal that never came, or a
         held frame nothing paced any more, escalates to the generation-fenced reconstruction, exactly as an in-process
-        activation's deadline does (``_on_transition_deadline``; A8-M2): the display's reload retires this owner (its
+        activation's deadline does (A8-M2): the display's reload retires this owner (its
         hidden runtime with it) and the rebuilt one fades in, as in process. As in process, the reconstruction is
         neither capped nor guaranteed: a reload the engine refuses (Settings owns runtime recreation, a recreation is
         pending, a stale request) leaves this owner in ``failed`` at fade 0 with its runtime running, and an
         activation that never reveals reloads about every deadline (checkpoint audit 9, A9-L3)."""
-        if self._retired or self._transition_request_serial != serial or not self._unparked:
+        if self._retired or self._recovery_serial != serial or not self._unparked:
             return
-        phase = self._mode_transition_phase
+        phase = self._mode_change.phase
         if not self._recovery_stage or phase not in ("recovering", "waiting_target"):
             return
         if self._recovery_stage == 1 and self._worker is not None:
             self._recovery_stage = 2
             logger.error("[SPOTIFY_VIS][ENGINE_WORKER] The replacement session did not come back in %d ms (phase=%s); "
-                         "falling back in process", _ACTIVATION_TRANSACTION_DEADLINE_MS, phase)
+                         "falling back in process", visualizer_mode_change.ACTIVATION_DEADLINE_MS, phase)
             self._fall_back_in_process(f"recovery deadline ({phase})", count_for_run=not self._renewing)
-            if self._mode_transition_phase in ("recovering", "waiting_target"):
-                self._transition_request_serial += 1
+            if self._mode_change.phase in ("recovering", "waiting_target"):
+                self._recovery_serial += 1
                 self._arm_recovery_deadline()
             return
         self._recovery_stage = 0
         self._worker_recovery = None
-        self._preparing_activation = None
         if phase == "waiting_target":
             logger.error("[SPOTIFY_VIS][ENGINE_WORKER] The recovered Visualizer never revealed (no presentable frame "
-                         "in %d ms) mode=%s", _ACTIVATION_TRANSACTION_DEADLINE_MS, self._controller.mode_id)
-        self._signal_transition_failure("deadline:" + phase)
+                         "in %d ms) mode=%s", visualizer_mode_change.ACTIVATION_DEADLINE_MS, self._controller.mode_id)
+        self._mode_change.fail("deadline:" + phase)
 
     def _first_preparation_settled(self) -> bool:
         """The first mode's early preparation is no longer waiting for its item: the first mode is not the one prepared
@@ -2235,32 +1480,20 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         if prefetch is not None:
             prefetch.discard()
 
-    def _release_preparation(self) -> None:
-        self._preparation_held = False
-        try:
-            from rendering.quick.visualizer.native_route import release_preparations
-
-            release_preparations()
-        except Exception:
-            logger.exception("[SPOTIFY_VIS] Could not release a mode preparation")
-
     def retire(self) -> bool:
         if self._retired:
             return False
         self._on_renewed = None
         if self._first_preparation_held:
             self._release_first_preparation()
-        if self._preparation_held:
-            self._release_preparation()
         self._retiring = True       # the first configure's deadline is inert from here, joined or not (A9-L1)
         self._drop_silence_deadline()
         self.give_up_waking()
         self._leave_playback()
-        # Disarm the queued one-shot before touching Qt/engine retirement roots;
-        # even a failed logical join must not make a stale transition callback
-        # re-enter this partially detached generation.
-        self._transition_request_serial = self._transition_request_serial + 1
-        self._drop_transition_deadline()
+        # Before anything of Qt or the engine goes: even a failed logical join must not let a deadline re-enter this
+        # partially detached generation.
+        self._mode_change.retire()
+        self._recovery_serial += 1
         self.set_edit_orbit_publication_callback(None)
         # The mailbox wake is installed during bind(), before start(). A failed
         # start must not leave a logical-thread callback targeting a retired Qt
@@ -2319,15 +1552,11 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         self._host = None
         self._sync = None
         self._publication_wake = None
-        self._pending_mode_activation = None
         self._worker_recovery = None
         self._recovery_held = None
-        self._worker_commit = None
         self._recovery_stage = 0
         self._full_display.retire()
         self._place.retire()
-        self._transition_failure_callback = None
-        self._edit_layout_profile_activator = None
         self._render_identity = None
         self._started = False
         return True

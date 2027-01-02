@@ -101,7 +101,7 @@ def test_held_orbit_updates_from_gui_publication_and_audio_only_has_no_observer(
     owner = bare_visualizer_owner()
     owner._controller = controller
     owner._retired = False
-    owner._mode_transition_phase = "idle"
+    owner.mode_change.phase = "idle"
     owner._sync = QuickVisualizerPresentationSync(controller, resolve_presentation=lambda: presentation)
     session = CustomLayoutSession()
     visualizer, clock = _item("spotify_visualizer", "3d:extruded_spectrum"), _item("clock", "default")

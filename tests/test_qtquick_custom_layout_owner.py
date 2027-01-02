@@ -905,7 +905,7 @@ def test_a_pause_or_the_displays_going_off_cancel_edit_before_the_park_and_refus
         item.set_geometry(moved, size_payload={"font_size": 64})
         session.notify_item_changed(item)
         # A Visualizer mode change under way: Edit's own Cancel refuses then (its hidden target is not coherent).
-        activation = SimpleNamespace(_mode_transition_phase=phase, is_settled=phase == "idle", returning=False)
+        activation = SimpleNamespace(mode_change=SimpleNamespace(phase=phase), is_settled=phase == "idle", returning=False)
         monkeypatch.setattr(owner, "_visualizer_provider", lambda: (activation, None))
         if phase != "idle":
             assert owner.cancel() is False and owner.is_active is True

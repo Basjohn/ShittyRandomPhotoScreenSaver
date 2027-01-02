@@ -1272,7 +1272,9 @@ Visualizer is shown in, the owner and the binding know one written interface and
 move, the input. What is drawn over the whole display, every fade there, back and to another display, and the
 neighbour kept ready are recorded in `visualizer_full_display.py` alone (`owner.full_display`). Where the ordinary card
 stands, what is stored of it, its look and its home display are recorded in `visualizer_place.py` alone (`owner.place`);
-what Edit drafts is its until Save, and a cancelled Edit leaves nothing of it there. Both hold their owner weakly. A
+what Edit drafts is its until Save, and a cancelled Edit leaves nothing of it there. Another mode or preset, from the
+click to the last frame of its fade, is recorded in `visualizer_mode_change.py` alone (`owner.mode_change`); what comes
+back after a pause or a lost session uses its phase and its fade. All three hold their owner weakly. A
 display's runtime is the only one there is. The caller keeps only the admitted (owner, unit) record
 and reaches the binding through `VisualizerHostServices`, whose callables hold it weakly. `DisplayManager` never imports
 or builds the owner; a future host (Expanded Visualizer, SMP dock or Pop Out) binds through the same binding and never

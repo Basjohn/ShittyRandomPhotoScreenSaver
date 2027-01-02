@@ -572,23 +572,23 @@ def _switch_mode(rig: _Rig, mode: str) -> None:
     """A change of mode from the click to the last frame of its fade."""
     from widgets.spotify_visualizer.feature_replay import offline_activation_request
 
-    assert rig.owner.request_mode_change(mode, **offline_activation_request(mode))
+    assert rig.owner.mode_change.request_mode(mode, **offline_activation_request(mode))
     _finish_the_change(rig)
 
 
 def _finish_the_change(rig: _Rig) -> None:
     owner = rig.owner
     for _ in range(400):
-        if owner._mode_transition_phase == "waiting_target":
+        if owner.mode_change.phase == "waiting_target":
             # The in-process stand-in engine's first frame of the target activation (as the rig's own start).
             identity, state = owner._render_identity, owner.controller.logical_tick_state
             state._waiting_for_fresh_engine_frame = False
             state._display_bars_source_generation = identity.engine_generation
             state._display_bars_source_activation = identity.activation_id
         rig.publish()
-        if owner._mode_transition_phase == "idle":
+        if owner.mode_change.phase == "idle":
             break
-    assert owner._mode_transition_phase == "idle"
+    assert owner.mode_change.phase == "idle"
 
 
 @pytest.mark.parametrize("first", ["the-move", "the-change"])
@@ -610,13 +610,13 @@ def test_a_move_to_another_display_during_a_change(qt_app, quiet_ticks, first):
         else:
             from widgets.spotify_visualizer.feature_replay import offline_activation_request
 
-            assert owner.request_mode_change(target, **offline_activation_request(target))
+            assert owner.mode_change.request_mode(target, **offline_activation_request(target))
             rig.publish()
             assert model.transferItem(row, "right") is True and not owner.is_settled
             _finish_the_change(rig)
         _publish_until_moved(rig)
         assert rig.current["unit"] is rig.units[1] and owner.host is rig.units[1].runtime and rig.reloads == []
-        assert owner.controller.mode_id == target == owner.render_identity.mode_id and not owner.is_change_requested
+        assert owner.controller.mode_id == target == owner.render_identity.mode_id and not owner.mode_change.is_requested
         record = owner.host.scene_controller.visualizer_item.presentation
         assert record.scene_fade == record.content_fade == 1.0
         rig.layout.cancel()
@@ -638,7 +638,7 @@ def test_an_edit_mode_switch_to_a_framed_3d_profile_publishes_with_the_targets_s
     try:
         owner = rig.owner
         # The product's activator (display_manager): Edit exchanges its draft profile at the hidden edge.
-        owner._edit_layout_profile_activator = (
+        owner.mode_change._switch_edit_profile = (
             lambda target: not rig.layout.is_editing or rig.layout.activate_edit_visualizer_profile(target))
         assert rig.publish(2.0)
         assert rig.layout.start() is True
@@ -691,7 +691,7 @@ def _admit(rig: _Rig) -> None:
     rig.admission = VisualizerAdmission(rig.manager)
     rig.admission._admitted = _Admitted(rig.owner, rig.units[0])
     rig.owner.place._stored_place = rig.admission.layout_profile
-    rig.owner._edit_layout_profile_activator = (
+    rig.owner.mode_change._switch_edit_profile = (
         lambda target: not rig.layout.is_editing or rig.layout.activate_edit_visualizer_profile(target))
     assert rig.publish(2.0)
 

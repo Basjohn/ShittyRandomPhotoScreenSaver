@@ -17,6 +17,7 @@ import pytest
 
 from tests.test_visualizer_owner_engine_worker import _InProcessSupervisor, _Log, _pump
 from tools.visualizer_replay import owner_worker_gate as gate
+from widgets.spotify_visualizer.visualizer_mode_change import VisualizerModeChange
 from widgets.spotify_visualizer.visualizer_park import PARK_REASON_SETTINGS_SESSION
 
 #: The warm park, the one parking edge sent to the worker's session (6B-1: a pause and the displays' power end the
@@ -205,7 +206,7 @@ def test_control_edges_never_wait_on_a_hung_worker_and_the_heartbeat_ends_it(qt_
                         (800.0 + s, 400.0), {"spectrum": 0}))
                     rig.app.processEvents()
                 inputs = gate.activation_inputs(rig.widgets, "oscilloscope")
-                _timed(times, "request_mode_change", lambda: owner.request_mode_change("oscilloscope", **inputs))
+                _timed(times, "request_mode", lambda: owner.mode_change.request_mode("oscilloscope", **inputs))
                 started = time.perf_counter()
                 _pump(rig, 20.0, until=lambda: owner._worker is not hung)
                 detected_s = time.perf_counter() - started
@@ -216,12 +217,12 @@ def test_control_edges_never_wait_on_a_hung_worker_and_the_heartbeat_ends_it(qt_
                 except psutil.Error:
                     pass
             _pump(rig, 15.0, until=lambda: owner._worker is not None and not owner._worker.busy
-                  and owner._mode_transition_phase == "idle")
+                  and owner.mode_change.phase == "idle")
             worst = {name: max(values) for name, values in times.items()}
             print("GUI stall per edge (s), hung worker:", worst, "failure detected after", round(detected_s, 2))
             assert all(value < FRAME_S for value in worst.values()), worst
             assert owner._worker is not hung and owner._worker is not None, detected_s
-            assert owner._mode_transition_phase == "idle" and not engine_worker_link.worker_disabled_for_run()
+            assert owner.mode_change.phase == "idle" and not engine_worker_link.worker_disabled_for_run()
     finally:
         rig.close()
         supervisor.shutdown()
@@ -249,11 +250,11 @@ def test_a_killed_worker_is_seen_by_its_pipe_end_and_the_owner_recovers_on_a_fre
             _timed(times, "set_playing", lambda: owner.set_playing(False))
             _timed(times, "set_playing", lambda: owner.set_playing(True))
             _pump(rig, 20.0, until=lambda: owner._worker is not first and owner._worker is not None
-                  and owner._worker.configured and owner._mode_transition_phase == "idle")
+                  and owner._worker.configured and owner.mode_change.phase == "idle")
             worst = max(times["set_playing"])
             assert worst < FRAME_S, worst
             assert owner._worker is not None and owner._worker is not first, owner._worker
-            assert owner._mode_transition_phase == "idle" and not engine_worker_link.worker_disabled_for_run()
+            assert owner.mode_change.phase == "idle" and not engine_worker_link.worker_disabled_for_run()
             presented = len(rig.published)
             _pump(rig, 1.0)
             assert len(rig.published) > presented + 20             # the fresh worker's frames are presented
@@ -291,7 +292,7 @@ def test_a_replacement_that_never_publishes_is_bounded_by_the_recovery_deadline(
     from widgets.spotify_visualizer import engine_worker_link
     from widgets.spotify_visualizer import quick_display_visualizer_owner as owner_module
 
-    monkeypatch.setattr(owner_module, "_ACTIVATION_TRANSACTION_DEADLINE_MS", 500)
+    monkeypatch.setattr(owner_module.visualizer_mode_change, "ACTIVATION_DEADLINE_MS", 500)
     if not bounded:
         monkeypatch.setattr(owner_module.QuickDisplayVisualizerOwner, "_arm_recovery_deadline", lambda self: None)
     stand_in, rig, owner = _stand_in_rig(pcm)
@@ -302,14 +303,14 @@ def test_a_replacement_that_never_publishes_is_bounded_by_the_recovery_deadline(
             monkeypatch.setattr(EngineSession, "_start_cadence", lambda self: None)   # the replacement stays silent
             _fail_session_behind_the_owners_back(stand_in)
             _pump(rig, 0.4)
-            assert owner._mode_transition_phase == "recovering" and owner._worker is not None
+            assert owner.mode_change.phase == "recovering" and owner._worker is not None
             frozen = len(fades)
-            _pump(rig, 3.0, until=lambda: owner._mode_transition_phase == "idle")
+            _pump(rig, 3.0, until=lambda: owner.mode_change.phase == "idle")
         if not bounded:
-            assert owner._mode_transition_phase == "recovering" and len(fades) == frozen
+            assert owner.mode_change.phase == "recovering" and len(fades) == frozen
             return
         assert owner._worker is None and engine_worker_link.worker_disabled_for_run()
-        assert owner._mode_transition_phase == "idle" and owner._mode_transition_fade == 1.0
+        assert owner.mode_change.phase == "idle" and owner.mode_change.fade == 1.0
         after = [fade for fade, _logical in fades[frozen:]]
         assert after and max(after) == 1.0 and min(after) == 0.0, after             # faded, then revealed
     finally:
@@ -335,7 +336,7 @@ def test_a_fallback_that_raises_is_contained_and_escalates_once(qt_app, pcm, mon
         try:
             _pump(rig, 0.3)
             failures: list = []
-            owner._transition_failure_callback = failures.append
+            owner.mode_change._report_failure = failures.append
             owner._worker_failures = 1                                 # the next failure is the second
             if not guarded:
                 monkeypatch.setattr(owner, "_fall_back_in_process", owner._fall_back_in_process_unguarded)
@@ -345,7 +346,7 @@ def test_a_fallback_that_raises_is_contained_and_escalates_once(qt_app, pcm, mon
                 if guarded:
                     owner.set_playing(False)                            # never raises
                     assert failures == ["engine_worker_fallback_failed"]
-                    assert owner._mode_transition_phase == "failed"
+                    assert owner.mode_change.phase == "failed"
                 else:
                     with pytest.raises(RuntimeError, match="in-process configure failed"):
                         owner.set_playing(False)
@@ -357,23 +358,22 @@ def test_a_fallback_that_raises_is_contained_and_escalates_once(qt_app, pcm, mon
 
 @pytest.mark.qt
 def test_a_crossfade_deadline_armed_before_a_failure_cannot_fire_into_its_recovery(qt_app, pcm):
-    # A7-M3: a recovery bumps the request serial, so the crossfade's deadline (armed at the request, same serial
-    # before) is inert during the recovery. Negative control: with the serial it was armed with, the same deadline
-    # signals "deadline:recovering" (a full reconstruction).
+    # A7-M3: a recovery takes the crossfade's deadline back, so it cannot fire into it. Negative control: fired there,
+    # the same deadline signals "deadline:recovering" (a full reconstruction).
     stand_in, rig, owner = _stand_in_rig(pcm, extra_modes=("oscilloscope",))
     try:
         _pump(rig, 1.6)
         failures: list = []
-        owner._transition_failure_callback = failures.append
-        assert owner.request_mode_change("oscilloscope", **gate.activation_inputs(rig.widgets, "oscilloscope"))
-        armed = owner._transition_request_serial
+        owner.mode_change._report_failure = failures.append
+        assert owner.mode_change.request_mode("oscilloscope", **gate.activation_inputs(rig.widgets, "oscilloscope"))
+        armed = owner.mode_change._deadline
+        assert armed.active
         _fail_session_behind_the_owners_back(stand_in)
-        _pump(rig, 2.0, until=lambda: owner._mode_transition_phase == "recovering")
-        assert owner._mode_transition_phase == "recovering"
-        owner._on_transition_deadline(armed)
-        assert not failures and owner._mode_transition_phase == "recovering"
-        owner._transition_request_serial = armed                       # the negative control: no fence
-        owner._on_transition_deadline(armed)
+        _pump(rig, 2.0, until=lambda: owner.mode_change.phase == "recovering")
+        assert owner.mode_change.phase == "recovering"
+        assert armed.cancelled and owner.mode_change._deadline is None
+        assert not failures
+        owner.mode_change._on_deadline()                               # the negative control: it was not taken back
         assert failures == ["deadline:recovering"]
     finally:
         rig.close()
@@ -393,7 +393,7 @@ def test_a_slow_but_healthy_replacement_gets_its_own_reveal_deadline(qt_app, pcm
     from widgets.spotify_visualizer import quick_display_visualizer_owner as owner_module
 
     owner_class = owner_module.QuickDisplayVisualizerOwner
-    monkeypatch.setattr(owner_module, "_ACTIVATION_TRANSACTION_DEADLINE_MS", 1500)
+    monkeypatch.setattr(owner_module.visualizer_mode_change, "ACTIVATION_DEADLINE_MS", 1500)
     if pre_fix:
         def old_finish(self, now):
             recovery, self._worker_recovery = self._worker_recovery, None
@@ -404,7 +404,7 @@ def test_a_slow_but_healthy_replacement_gets_its_own_reveal_deadline(qt_app, pcm
                 self._arm_recovery_deadline()                          # the failure's serial: its shot stays live
             else:
                 self._bind_replacement(recovery["identity"], now, reveal=False)
-                self._mode_transition_phase = "idle"
+                self.mode_change.phase = "idle"
                 self._recovery_stage = 0
 
         monkeypatch.setattr(owner_class, "_finish_worker_recovery", old_finish)
@@ -420,25 +420,25 @@ def test_a_slow_but_healthy_replacement_gets_its_own_reveal_deadline(qt_app, pcm
                 build(self, *args, **kwargs)
 
             reveal: dict = {}
-            waiting = owner_class._worker_waiting_for_fresh_frame
+            waiting = VisualizerModeChange._waits_for_the_session
 
             def warm_frames_first(self):
-                if self._worker is not first:
+                if owner._worker is not first:
                     since = reveal.setdefault("since", time.perf_counter())
                     if time.perf_counter() - since < 1.0:
                         return True
                 return waiting(self)
 
             monkeypatch.setattr(EngineSession, "__init__", slow_build)
-            monkeypatch.setattr(owner_class, "_worker_waiting_for_fresh_frame", warm_frames_first)
+            monkeypatch.setattr(VisualizerModeChange, "_waits_for_the_session", warm_frames_first)
             _fail_session_behind_the_owners_back(stand_in)
-            _pump(rig, 6.0, until=lambda: "since" in reveal and owner._mode_transition_phase == "idle")
-            assert owner._mode_transition_phase == "idle"
+            _pump(rig, 6.0, until=lambda: "since" in reveal and owner.mode_change.phase == "idle")
+            assert owner.mode_change.phase == "idle"
         if pre_fix:
             assert owner._worker is None and engine_worker_link.worker_disabled_for_run()
             return
         assert owner._worker is not None and owner._worker is not first
-        assert not engine_worker_link.worker_disabled_for_run() and owner._mode_transition_fade == 1.0
+        assert not engine_worker_link.worker_disabled_for_run() and owner.mode_change.fade == 1.0
     finally:
         rig.close()
         stand_in.close()
@@ -458,18 +458,17 @@ def test_a_recovery_that_never_reveals_escalates_to_the_reconstruction_as_in_pro
     from widgets.spotify_visualizer import quick_display_visualizer_owner as owner_module
 
     owner_class = owner_module.QuickDisplayVisualizerOwner
-    monkeypatch.setattr(owner_module, "_ACTIVATION_TRANSACTION_DEADLINE_MS", 500)
+    monkeypatch.setattr(owner_module.visualizer_mode_change, "ACTIVATION_DEADLINE_MS", 500)
     if pre_fix:
         expiry = owner_class._on_recovery_deadline
 
         def old_second_expiry(self, serial):
-            if (not self._retired and serial == self._transition_request_serial and self._unparked
+            if (not self._retired and serial == self._recovery_serial and self._unparked
                     and self._recovery_stage and self._worker is None
-                    and self._mode_transition_phase == "waiting_target"):
+                    and self.mode_change.phase == "waiting_target"):
                 self._recovery_stage = 0
-                self._mode_transition_phase = "idle"
-                self._mode_transition_fade = 0.0
-                self._preparing_activation = None
+                self.mode_change.phase = "idle"
+                self.mode_change.fade = 0.0
                 return
             expiry(self, serial)
 
@@ -479,20 +478,20 @@ def test_a_recovery_that_never_reveals_escalates_to_the_reconstruction_as_in_pro
         with engine_worker_link.recorded_capture_for_testing(pcm=pcm[0], pcm_rate=pcm[1]):
             _pump(rig, 1.6)
             failures: list = []
-            owner._transition_failure_callback = failures.append
-            monkeypatch.setattr(owner_class, "_target_renderer_preparing", lambda self, now: True)
+            owner.mode_change._report_failure = failures.append
+            monkeypatch.setattr(VisualizerModeChange, "_waits_for_its_renderer", lambda self, now: True)
             _fail_session_behind_the_owners_back(stand_in)
             _pump(rig, 5.0, until=lambda: failures or (owner._worker is None and owner._recovery_stage == 0
-                                                       and owner._mode_transition_phase == "idle"))
+                                                       and owner.mode_change.phase == "idle"))
             assert owner._worker is None and engine_worker_link.worker_disabled_for_run()   # the first expiry
             if pre_fix:
-                assert not failures and owner._mode_transition_phase == "idle"
-                assert owner._mode_transition_fade == 0.0
+                assert not failures and owner.mode_change.phase == "idle"
+                assert owner.mode_change.fade == 0.0
                 presented = len(rig.published)
                 _pump(rig, 0.5)
                 assert len(rig.published) > presented + 10              # invisible frames, nothing brings it back
                 return
-            assert failures == ["deadline:waiting_target"] and owner._mode_transition_phase == "failed"
+            assert failures == ["deadline:waiting_target"] and owner.mode_change.phase == "failed"
     finally:
         rig.close()
         stand_in.close()
@@ -515,24 +514,24 @@ def test_a_failed_commit_never_flashes_the_outgoing_frame_back(qt_app, pcm, monk
 
     monkeypatch.setattr(EngineSession, "request_mode", refuse)
     if pre_fix:
-        abandon = owner_module.QuickDisplayVisualizerOwner._abandon_worker_commit
+        undo = VisualizerModeChange.undo_sent
 
         def reset_first(self):
             # The pre-fix order: the failed commit restored full opacity before the failure path took its hold.
-            if self._worker_commit is not None:
-                self._mode_transition_fade = 1.0
-            abandon(self)
+            if self._is_sent:
+                self.fade = 1.0
+            undo(self)
 
-        monkeypatch.setattr(owner_module.QuickDisplayVisualizerOwner, "_abandon_worker_commit", reset_first)
+        monkeypatch.setattr(VisualizerModeChange, "undo_sent", reset_first)
     stand_in, rig, owner = _stand_in_rig(pcm, extra_modes=("oscilloscope",))
     try:
         _pump(rig, 1.6)
         fades = _record_fades(rig, owner)
         first = owner._worker
-        assert owner.request_mode_change("oscilloscope", **gate.activation_inputs(rig.widgets, "oscilloscope"))
-        _pump(rig, 4.0, until=lambda: owner._worker not in (None, first) and owner._mode_transition_phase == "idle")
+        assert owner.mode_change.request_mode("oscilloscope", **gate.activation_inputs(rig.widgets, "oscilloscope"))
+        _pump(rig, 4.0, until=lambda: owner._worker not in (None, first) and owner.mode_change.phase == "idle")
         # Recovered on the worker; its completed reveal started the failure count again (A10-L4).
-        assert owner._worker not in (None, first) and owner._mode_transition_phase == "idle"
+        assert owner._worker not in (None, first) and owner.mode_change.phase == "idle"
         assert owner._worker_failures == 0
         zero = next(index for index, (fade, _logical) in enumerate(fades) if fade == 0.0)
         # A re-presentation of a frame already shown (the recovery's held frame) at a visible fade is the flash.
@@ -571,8 +570,8 @@ def test_a_replacement_that_fails_before_it_starts_leaves_the_in_process_identit
         rig.settle()
         monkeypatch.setattr(EngineSession, "set_view", refuse)
         _fail_session_behind_the_owners_back(stand_in)
-        _pump(rig, 4.0, until=lambda: owner._worker is None and owner._mode_transition_phase == "idle")
-        assert owner._worker is None and owner._mode_transition_phase == "idle"
+        _pump(rig, 4.0, until=lambda: owner._worker is None and owner.mode_change.phase == "idle")
+        assert owner._worker is None and owner.mode_change.phase == "idle"
         engine = owner.controller.engine
         identity = owner.render_identity
         assert (identity.engine_generation, identity.activation_id) == (engine.get_generation_id(),
@@ -600,7 +599,7 @@ def test_a_failure_while_parked_presents_no_pre_park_frame_at_the_unpark(qt_app,
                 return
             held = mailbox.last_taken if mailbox is not None else None
             if held is not None:
-                self._recovery_held = (held, float(self._mode_transition_fade))
+                self._recovery_held = (held, float(self.mode_change.fade))
 
         def old_begin(self):
             held = self._recovery_held
@@ -623,8 +622,8 @@ def test_a_failure_while_parked_presents_no_pre_park_frame_at_the_unpark(qt_app,
         _pump(rig, 0.5)
         mark = len(rig.published)
         owner.set_park_reason(PARK, False)
-        _pump(rig, 3.0, until=lambda: owner._mode_transition_phase == "idle" and owner._worker is not None)
-        assert owner._mode_transition_phase == "idle"
+        _pump(rig, 3.0, until=lambda: owner.mode_change.phase == "idle" and owner._worker is not None)
+        assert owner.mode_change.phase == "idle"
         shown_again = any(logical is pre_park for logical in rig.published[mark:])
         assert shown_again is pre_fix
     finally:
@@ -805,7 +804,7 @@ def test_a_first_configure_that_is_never_answered_is_bounded(qt_app, pcm, monkey
     from widgets.spotify_visualizer import engine_worker_link
     from widgets.spotify_visualizer import quick_display_visualizer_owner as owner_module
 
-    monkeypatch.setattr(owner_module, "_ACTIVATION_TRANSACTION_DEADLINE_MS", 500)
+    monkeypatch.setattr(owner_module.visualizer_mode_change, "ACTIVATION_DEADLINE_MS", 500)
     if not bounded:
         monkeypatch.setattr(owner_module.QuickDisplayVisualizerOwner, "_arm_first_configure_deadline",
                             lambda self, link: None)
@@ -872,7 +871,7 @@ def test_a_change_asked_before_the_workers_first_answer_is_shown_when_it_is_repo
     from widgets.spotify_visualizer import engine_worker_link
     from widgets.spotify_visualizer import quick_display_visualizer_owner as owner_module
 
-    monkeypatch.setattr(owner_module, "_ACTIVATION_TRANSACTION_DEADLINE_MS", 1500)
+    monkeypatch.setattr(owner_module.visualizer_mode_change, "ACTIVATION_DEADLINE_MS", 1500)
     target, done, began = "spectrum", [], []
 
     def settle(rig):
@@ -888,7 +887,7 @@ def test_a_change_asked_before_the_workers_first_answer_is_shown_when_it_is_repo
                 inputs["technical_cache"]["asked for"] = {}
                 owner.set_playing(False)                             # its resting scene needs no sound
                 assert owner.render_identity is None
-                ask = owner.request_mode_change if kind == "mode" else owner.request_preset_change
+                ask = owner.mode_change.request_mode if kind == "mode" else owner.mode_change.request_preset
                 assert ask(target, **inputs, on_complete=done.append)
             return bool(done)
         gate._event_loop_for(rig.app, 9.0, until=reported)

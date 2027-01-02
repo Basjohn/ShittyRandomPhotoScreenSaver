@@ -25,7 +25,7 @@ def _gate(mode: str, *, playing: bool) -> bool:
 
     owner = bare_visualizer_owner()
     owner._controller = SimpleNamespace(playing=playing, mode_id=mode)
-    return owner._target_reveals_paused_idle_without_engine_frame()
+    return owner.mode_change._rests_without_the_engine()
 
 
 def test_paused_spectrum_reveals_without_engine_frame():
