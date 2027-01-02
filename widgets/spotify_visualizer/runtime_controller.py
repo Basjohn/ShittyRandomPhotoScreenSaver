@@ -812,7 +812,12 @@ class VisualizerRuntimeController:
         *,
         logical_revision: int,
     ) -> bool:
-        """Compose and admit one GUI-resolved immutable Quick snapshot."""
+        """Compose and admit one GUI-resolved immutable Quick snapshot.
+
+        It commits no world: a display-wide card is published with the display's own, which is nobody's stored one.
+        Whoever publishes then shows the record (``VisualizerPlace.apply_presentation``), and that commits the
+        ordinary card's.
+        """
 
         if logical.mode_id != self._mode_id:
             return False
@@ -829,15 +834,7 @@ class VisualizerRuntimeController:
             presentation,
             logical_revision=logical_revision,
         )
-        if not self._render_bridge.publish(snapshot):
-            return False                 # never shown, so its world is nobody's: what is stored would be lost to it
-        # A CUSTOM snapshot carries the temporary working world for the
-        # retained scene only. Its ordinary baseline is promoted explicitly at
-        # Save; committing every live edit frame here makes Cancel restore the
-        # last drag instead of the pre-edit presentation.
-        if not self.has_custom_viewport_override:
-            self.commit_presentation_metrics(presentation)
-        return True
+        return self._render_bridge.publish(snapshot)
 
     def admit_render_snapshot(
         self,

@@ -484,6 +484,9 @@ def test_controller_commit_and_retirement_own_render_admission() -> None:
         _presentation(),
         logical_revision=1,
     ) is True
+    # A published picture stores no world: a display-wide card's is the display's. Showing the record commits its own.
+    assert controller.presentation_viewport_extent == (420.0, 280.0)
+    controller.commit_presentation_metrics(_presentation())
     assert controller.presentation_viewport_extent == (472.0, 262.0)
 
     assert controller.stop_logical_runtime() is True

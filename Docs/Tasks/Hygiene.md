@@ -112,6 +112,11 @@ status.
   negative controls. Protect the
   operator's mutable files; no auto-repair, no pinning or replacement of curated presets. New Studio integrations must
   not introduce any such test.
+- [ ] **Two test files that fail only together** (found 1 Jan, on main as well):
+  `test_visualizer_still_on_a_changed_display.py` (its four sizes, 34 levels of difference where 2 are allowed) after any
+  one test of `test_settings_live_pixels_l2.py` in the same process; alone it passes. Not the shader note keeper, the
+  settings roots or the persistence controller, and not in one file: look at what happens between two files. Until it is
+  named nobody knows whether only the tests leak or the app's redraw after a Settings session does.
 - [ ] <a id="slow-tests"></a>**The slowest tests get faster:** 17 of 1,593 files are a third of a whole run (26 Dec), no check dropped. At work
   since 27 Dec; the list with a proposal for each is part 4 of
   `.artifacts/handover/audits_20261228/tests_and_tools/REPORT.md`. Done from it (29 Dec): the derivative scan (9 s in
