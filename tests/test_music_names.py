@@ -41,7 +41,7 @@ def test_every_name_plays_is_kept_and_comes_back_as_it_was(house, songs):
     window = house.window()
     paths = list(songs.values())
     assert window.ask("open", paths=paths, play=True)["done"]
-    assert until(lambda: window.state["queue"]["count"] == len(paths))
+    assert until(lambda: window.state and window.state["queue"]["count"] == len(paths))
     window.ask("repeat", repeat="one")
     queue = window.ask("queue", first=0, most=99)["songs"]
     assert [song["path"] for song in queue] == paths and not window.told

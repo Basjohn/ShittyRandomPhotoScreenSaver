@@ -79,7 +79,9 @@ class Connection(QObject):
                 loop.quit()
 
         self.said.connect(listen)
-        QTimer.singleShot(round(seconds * 1000), loop, loop.quit)
+        patience = QTimer(loop, singleShot=True)
+        patience.timeout.connect(loop.quit)
+        patience.start(round(seconds * 1000))
         if not self._over:
             loop.exec(QEventLoop.ProcessEventsFlag.ExcludeUserInputEvents)
         return bool(heard)
