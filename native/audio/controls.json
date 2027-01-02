@@ -2459,9 +2459,16 @@
   {
     "name": "raw: a wish in the middle of a song is followed",
     "file": "src/device/device_output.cpp",
-    "code": "        wished_ = true;\n",
-    "without": "",
+    "code": "        wished_ = looks_ = true;\n",
+    "without": "        looks_ = true;\n",
     "test": "the_song_goes_past_the_systems_effects_and_back_and_no_frame_is_missing"
+  },
+  {
+    "name": "devices: another one in the middle of a song is followed",
+    "file": "src/device/device_output.cpp",
+    "code": "        refused_.clear();\n        wished_ = true;\n",
+    "without": "        refused_.clear();\n",
+    "test": "the_system_plays_elsewhere_and_no_frame_is_missing"
   },
   {
     "name": "raw: a stream that goes the other way is opened anew",
@@ -2494,8 +2501,8 @@
   {
     "name": "raw: the user's word asks it again",
     "file": "src/device/device_output.cpp",
-    "code": "        refused_.clear();\n        wished_",
-    "without": "        wished_",
+    "code": "if (!refused_.empty() && differs(refused_))",
+    "without": "if (false && differs(refused_))",
     "test": "a_device_that_refuses_the_way_past_the_effects_plays_as_before_and_is_not_asked_again_and_again"
   },
   {
@@ -2523,7 +2530,7 @@
     "name": "raw: the state says what the stream has, and not what was wished",
     "file": "src/device/device_output.cpp",
     "code": "stream_ ? setup_.raw : found.raw",
-    "without": "stream_ ? route_.raw : found.raw",
+    "without": "stream_ ? table_->of(used_).raw : found.raw",
     "test": "a_device_that_refuses_the_way_past_the_effects_plays_as_before_and_is_not_asked_again_and_again"
   },
   {
@@ -6471,7 +6478,7 @@
     "name": "names: what goes up stays on its drive and its share",
     "file": "src/io/file_name.cpp",
     "code": "if (parts.size() > fixed)",
-    "without": "if (!parts.empty())",
+    "without": "if (fixed && !parts.empty())",
     "test": "every_absolute_name_gets_the_long_form_of_the_same_place"
   },
   {

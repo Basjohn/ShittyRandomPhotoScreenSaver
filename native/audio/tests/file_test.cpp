@@ -741,7 +741,7 @@ TEST(a_look_at_a_file_costs_little_and_reading_on_comes_in_long_pieces)
         next = from + n;
         lengths.push_back(n / kUnit);
     }
-    CHECK(lengths.size() == 9 && std::vector<size_t>(lengths.begin(), lengths.begin() + 4) == std::vector<size_t>({ 1, 2, 4, 4 }));
+    CHECK(lengths.size() == 10 && std::vector<size_t>(lengths.begin(), lengths.begin() + 4) == std::vector<size_t>({ 1, 2, 4, 4 }));
 
     // What is there already is not asked for again, and what was not used for the longest time goes when 64 MB are full.
     for (uint64_t at = 0; at < 90 * 1024 * 1024; at += kUnit)

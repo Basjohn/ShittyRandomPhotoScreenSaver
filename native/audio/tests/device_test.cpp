@@ -532,6 +532,12 @@ TEST(the_system_plays_elsewhere_and_no_frame_is_missing)
         player.run(50);
         CHECK_SAME(a.opened, 1u);
         CHECK_SAME(b.opened, 1u);
+
+        // And the song goes on where the user wants it, without anything else having changed.
+        player.to("a", alone);
+        player.run(50);
+        CHECK_SAME(a.opened, 2u);
+        CHECK(player.state().output.device == "a" && player.state().phase == Phase::Playing && a.setup.alone == alone);
         player.clean();
     }
 }
