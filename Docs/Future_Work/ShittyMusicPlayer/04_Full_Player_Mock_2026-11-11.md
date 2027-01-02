@@ -190,11 +190,12 @@ a feature ahead of [its step](02_ShittyMusicPlayer_Implementation_Plan.md).
 - A4. Use the [transport alignment and forms](#transport-in-every-shape) below.
 - A5. Leave the undefined CS control out.
 - A6. The queue count, view menu and history belong to the Playlist pane.
-- A7. **Edit mode affordance (R3).** Entering SMP Edit shows each section's handles and a swap target on drag, with the
-  same handle sizes and guides as ordinary Edit, and a "Reset Layout" in the Edit bar. The Transport is a section like
-  any other and can go to the top or a side (operator, P4 in section 7); only the order of previous, play/pause and next
-  stays fixed, since muscle memory matters more than freedom there. Everything else in it can be shown, hidden and moved
-  (A10). The contract route is section 8.
+- A7. **Edit mode affordance (R3).** Sections are sized, moved and swapped [without Edit](Hosts.md#live-geometry)
+  (operator, 2 January 2027). SMP Edit shows every section's handles at once, with the same sizes, guides and swap
+  targets as ordinary Edit, adds what is no geometry, and has a "Reset Layout" in its bar. The Transport is a section
+  like any other and can go to the top or a side (operator, P4 in section 7); only the order of previous, play/pause and
+  next stays fixed, since muscle memory matters more than freedom there. Everything else in it can be shown, hidden and
+  moved (A10). The contract route is section 8.
 - A8. Use the [one folding rule](Hosts.md#fitting-the-given-space) for all arrangements.
 - A9. **Keyboard and accessibility.** Every glyph-only control has a tooltip and a key; the Tracks table is fully
   keyboard-navigable (type-ahead jumps, Enter plays, Menu key opens the track menu).
@@ -223,8 +224,9 @@ a feature ahead of [its step](02_ShittyMusicPlayer_Implementation_Plan.md).
 - <a id="a12"></a>A12. **The parts inside a section can be sized as well as moved** (operator, 28 December, the full view should have rearrangeable children "like our widgets do", with live
   swaps and sizes, and a child edit mode for "the size, placement and proportions of each element"). A10 shows, hides
   and moves them. Prototype these interactions first on Transport and Track Information.
-  - *Two levels, as in the widgets.* SMP Edit first moves, swaps and sizes whole sections. The lock glyph on a section
-    opens its children, and only then do its parts take the pointer, so arranging the player never nudges a button.
+  - *Two levels, as in the widgets.* Whole sections come first, [with or without SMP Edit](Hosts.md#live-geometry). The
+    lock glyph on a section opens its children, and only then do its parts take the pointer, so arranging the player
+    never nudges a button.
   - *One child editor, not a second.* A part is declared as a widget's child is ([Custom Child
     Geometry](../../Guides/Custom_Child_Geometry.md)): the axes it may be sized on, its smallest and largest size,
     whether it keeps its shape, what it may not cover. Handles, snapping, alignment lines, undo and text fit are the
@@ -405,7 +407,8 @@ A section chooses its presentation from the rectangle it is given, by rule, so "
 "the Visualizer thin and wide along the bottom" are ordinary results of moving a section, not special layouts.
 
 **8.5 The edit vocabulary.** Section 16A's four operations stand (Choose, Swap, Resize, Split or Remove), and the
-operator's P4 adds two that the tree supports without becoming free-form:
+operator's P4 adds two that the tree supports without becoming free-form. Swap, resize and move to an edge work [without
+Edit](Hosts.md#live-geometry) as well, through the same owner and record:
 
 - **Move to an edge:** drag a section to the top, bottom, left or right edge of the window, or of another section,
   to re-split the tree there (a live preview shows the resulting split). This is how the Transport goes to the
@@ -421,8 +424,8 @@ needed to meet P4 and stays unadmitted unless the operator asks for it.
 P5 true.
 
 - *Separate owner and record.* SMP Edit edits one thing: the section tree of a Full mode layout, stored in SMP's own
-  layout record (profile scoped, with layout slots as the saver has), which is part of [the player's own settings
-  store](Settings.md#140-one-settings-window-the-same-pages-one-owner-of-the-values-lead-23-dec-2026): a gesture writes
+  layout record (profile scoped, with [ten slots of its own](Hosts.md#full-slots)), which is part of [the player's own
+  settings store](Settings.md#140-one-settings-window-the-same-pages-one-owner-of-the-values-lead-23-dec-2026): a gesture writes
   once, when it is committed. It never reads or writes the widget layout record that
   ordinary Edit, Arrange and Fullscreen Visualizer Edit own, and those never touch the tree. Neither owner knows the
   other exists; there is no mode flag inside the existing Edit owner.
