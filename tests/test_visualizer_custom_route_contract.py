@@ -30,6 +30,9 @@ class _Presenter:
             return self._media_presentation
         return None
 
+    def geometry_for(self, widget_id: str):
+        return getattr(self.presentation_for_widget_id(widget_id), "geometry", None)
+
     # No-op setters the current owner construction path calls on the presenter.
     def set_layout_observer(self, _observer) -> None:
         return None
