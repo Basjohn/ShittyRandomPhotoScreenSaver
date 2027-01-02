@@ -260,36 +260,49 @@ or lacks safe headroom, **fail/skip visibly** rather than writing to SSD or real
     never sends an unasked request; pictures as files in one folder, named by the hash of their content. Thumbnails have
     a ceiling in bytes, pictures the user chose have none and are never cleaned away. **No picture is ever a value in a
     database.**
-  - **What each event may write:**
+  - **What each event may write.** This is also the table in the code, `EVENTS` in `smp/library/writes.py` `[~]`:
+    whoever writes names its event, and a test holds the two together. 1 MB is free for each; the numbers of work that
+    nobody waits for are ceilings, a song counts once a day however often it comes again, and they are guesses until the
+    scanner and the measuring are measured. For a hand's act they are a measure that only the log holds it to.
 
-    | Event | Writes | Must not |
-    | --- | --- | --- |
-    | Rescan, nothing changed | nothing at all | touch a row to note that it was seen |
-    | File changed | that song's facts and its search entry | touch hearts, groups, edits |
-    | File moved or renamed | its place, if the song [is known again](#song-identity) | make a second song of it |
-    | File gone, or its drive | one mark for the folder or the drive | one write a song; deleting anything |
-    | Heart, rating, group, playlist entry | one row in one step | rewrite the list |
-    | A song played | its count, the time and [the play](Library_Store.md#3-the-tables), once, at its end or when left | write while it plays |
-    | Queue and position | [a record of their own](Hosts.md#one-program-on-the-screen-one-for-the-music-lead-23-dec-2026), not in `library.db`: the place on pause, close and once a minute at most, the queue when it has changed | go with every tick of the seek bar |
-    | Picture set | one reference, one file, [where the listener wants it](Library.md#save-artwork) | copy a file that lies in the music folder already |
-    | Lookup | permitted results in `derived.db`, definitive misses up to 30 days within provider limits | ask again at every look |
-    | Artwork found by the order | the chosen source and the folder's date | search the folder again while its date is the same |
-    | Playing another player ([the switch](Media.md#42-source-and-media-provider-arbitration)) | nothing | enter foreign songs into the library |
+    | Event | In the code | At most | Writes | Must not |
+    | --- | --- | --- | --- | --- |
+    | Rescan, nothing changed | none | nothing | nothing at all | touch a row to note that it was seen |
+    | File new or changed | `scan` | 32 kB a song, 2000 MB an hour | that song's facts and its search entry | touch hearts, groups, edits |
+    | File moved or renamed | `moved` | 32 kB a song, 200 MB an hour | its place, if the song [is known again](#song-identity) | make a second song of it |
+    | File gone, or its drive | `away` | 32 kB a song, 10 MB an hour | one mark for the folder or the drive | one write a song; deleting anything |
+    | A new rule of names | `names` | 32 kB a song, 2000 MB an hour | keys, sort texts and search words, in idle time | touch what the listener or the file says |
+    | Heart, rating | `heart` | 64 kB a song, never held back | one row in one step | rewrite a list |
+    | A song played | `played` | 64 kB a song, never held back | its count, the time and [the play](Library_Store.md#3-the-tables), once, at its end or when left | write while it plays |
+    | Playlist, group, bookmark | `list` | 64 kB a song, never held back, flushed | one row for each entry | rewrite the list |
+    | Words edited by hand | `edit` | 64 kB a song, never held back, flushed | the edit, and what is shown of it | touch the file's own words |
+    | Picture set | `picture` | 64 kB a song, never held back, flushed | one reference, one file, [where the listener wants it](Library.md#save-artwork) | copy a file that lies in the music folder already |
+    | Missing songs cleared | `clear` | 64 kB a song, never held back, flushed | the songs go, their words stay in the playlists; a copy comes first | touch songs that are only away |
+    | Measured | `measured` | 128 kB a song, 500 MB an hour | the sound's row and parts in `derived.db` | touch the song's row, but for its key |
+    | Lookup | `lookup` | 32 kB a song, 100 MB an hour | permitted results in `derived.db`, definitive misses up to 30 days within provider limits | ask again at every look |
+    | Artwork found by the order | `cover` | 16 kB a song, 100 MB an hour | the chosen source and the folder's date in `derived.db` | search the folder again while its date is the same |
+    | New library, new form, copy given back | `renew` | 1 time the file, never held back | another file, which takes the place of the one before | change a file in itself |
+    | The weekly copy | `copy` | 2 times the file, 2000 MB an hour | one file, when a week is over and something of the listener's changed | copy the same again |
+    | Empty pages given back | `rewrite` | 3 times the file, 2000 MB an hour | the file once, at most once a month | run while somebody asks for something |
+    | Queue and position | none | | [a record of their own](Hosts.md#one-program-on-the-screen-one-for-the-music-lead-23-dec-2026), not in `library.db`: the place on pause, close and once a minute at most, the queue when it has changed | go with every tick of the seek bar |
+    | Playing another player ([the switch](Media.md#42-source-and-media-provider-arbitration)) | none | nothing | nothing | enter foreign songs into the library |
 
   - **Upkeep without churn:** freed pages are used again; a full rewrite of the file happens only when a quarter of it
     is empty, idle, at most once a month. What nothing refers to any more (a picture, a measurement) goes in the same
     pass. Songs missing stay until the user clears them.
     - <a id="write-brake"></a>**It cannot run away** (operator, 2 January 2027: "be careful of waste/churn, especially
       on I/O ...
-    after we're confident it won't go rogue with churn/writes"). The thread that writes counts its bytes, journal
-    included. Work nobody waits for (a scan, measuring, upkeep) has a ceiling for each hour and for each song it is
-    about; above it that work stops until the next start, and the log says which event wrote how much. What the listener
-    does is never held back.
+    after we're confident it won't go rogue with churn/writes"). Built `[~]`. The thread that writes counts its bytes,
+    journal included, out of SQLite's own index of the journal; beside what the system says of a process with 2.9 MB
+    written that is 0.1 % more. Work nobody waits for (a scan, measuring, upkeep) has a ceiling for each hour and for
+    the songs it was about in the last day; above it that work stops until the next start, and the log says which event
+    wrote how much. What the listener does is never held back.
   - <a id="from-d-to-c"></a>**From D: to its real place, once and on proof.** While it is built, the library of *every*
-    run from source lies on the D: root as well, not only that of the tests. It moves to the shared folder when a
-    made-up year and a real week of use hold the table above, counted by what the system says the process wrote
-    (`GetProcessIoCounters`, `/proc/self/io`), not by our own count. Speed is judged on D: too: what is quick on a hard
-    disk is quick everywhere.
+    run from source lies on the D: root as well, not only that of the tests: the store refuses every other place in such
+    a run (`place_of_trials`, `refuse_a_real_place` in `smp/library/files.py`, which go with this step). It moves to the
+    shared folder when a made-up year and a real week of use hold the table above, counted by what the system says the
+    process wrote (`GetProcessIoCounters`, `/proc/self/io`), not by our own count. Speed is judged on D: too: what is
+    quick on a hard disk is quick everywhere.
   - **Growing later costs little:** a new idea names its event, its writes and its ceiling in the table above before it
     is built.
   - **Held by tests:** a second rescan writes 0 bytes; a year of made-up use (20,000 plays, 5000 hearts, 200 list edits,
