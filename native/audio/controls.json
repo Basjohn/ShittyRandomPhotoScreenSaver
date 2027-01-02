@@ -6566,6 +6566,13 @@
     "test": "a_rating_is_told_on_one_scale_whoever_wrote_it"
   },
   {
+    "name": "rating: Picard counts otherwise",
+    "file": "src/containers/song_notes.cpp",
+    "code": "== \"users@musicbrainz.org\"",
+    "without": "== \"nobody\"",
+    "test": "a_rating_is_told_on_one_scale_whoever_wrote_it"
+  },
+  {
     "name": "rating: a few are stars",
     "file": "src/containers/song_notes.cpp",
     "code": "rating <= 5 ? rating * 20 : rating",

@@ -706,8 +706,7 @@ thread that calls it, without Python's lock, an engine or a device, and `stop()`
 - **A rating is one scale from 1 to 100,** 20 for a star. ID3 has one byte, and every star a stretch of it, as Windows
   reads it: 1, 32, 96, 160 and 224 begin one. So the half stars of MusicBee and MediaMonkey (13, 54, 118, 186, 242)
   count as the next whole one. `FMPS_RATING` is finer and comes before `RATING`, where up to 5 is stars and the rest is
-  taken as it is. Picard's own scale for ID3, 51 for each star, is not told apart: its one and two stars come out as two
-  and three.
+  taken as it is. Picard gives each star the same share, 51, and is known by the address it writes beside it.
 - **Several tags fill each other up,** note by note: first the format's own, then ID3, then an APE tag, then the chunks
   of a WAV or AIFF, and last the old ID3 of 30 letters.
 - **Letters.** A tag that names its coding is believed; one that calls itself UTF-8 and is not gets a mark for every

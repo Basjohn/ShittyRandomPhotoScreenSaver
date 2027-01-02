@@ -425,6 +425,11 @@ TEST(a_rating_is_told_on_one_scale_whoever_wrote_it)
         const Case at("the byte " + std::to_string(row.byte));
         CHECK_SAME(inId3(row.byte), row.rating);
     }
+    for (int star = 0; star <= 5; ++star) { // Picard's: 51 for each
+        const Case at(std::to_string(star) + " stars of Picard's");
+        const std::string said = std::string("users@musicbrainz.org") + '\0' + char(51 * star) + std::string(4, '\0');
+        CHECK_SAME(probed(wavWith(id3Tag(3, { { "POPM", Writer().text(said).data } }))).texts.rating, star ? 20 * star : -1);
+    }
     CHECK_SAME(probed(wavWith(id3Tag(3, { { "POPM", Writer().text("who@where").data } }))).texts.rating, -1); // it ends before it says anything
     const struct {
         Notes notes;

@@ -215,14 +215,17 @@ std::vector<std::string> numbersOf(const std::vector<std::string> &texts)
 }
 
 // How much somebody likes the song, from 1 to 100, in words. Empty: nobody says. ID3 has a name, a zero and a byte, of which
-// each star has a stretch, as Windows reads it. FMPS counts from 0 to 1. All others write stars up to 5 or go up to 100.
+// each star has a stretch, as Windows reads it; Picard alone gives each star the same share of it. FMPS counts from 0 to 1. All others write stars up to 5 or go up to 100.
 std::string ratingOf(std::string_view name, std::string_view text)
 {
     int rating = 0;
     if (alike(name, "POPM") || alike(name, "POP")) {
         const size_t zero = text.find('\0');
         const int byte = zero == std::string_view::npos || zero + 1 >= text.size() ? 0 : uint8_t(text[zero + 1]);
-        rating = byte == 0 ? 0 : byte < 32 ? 20 : byte < 96 ? 40 : byte < 160 ? 60 : byte < 224 ? 80 : 100;
+        if (text.substr(0, zero) == "users@musicbrainz.org")
+            rating = (byte * 100 + 127) / 255;
+        else
+            rating = byte == 0 ? 0 : byte < 32 ? 20 : byte < 96 ? 40 : byte < 160 ? 60 : byte < 224 ? 80 : 100;
     } else if (alike(name, "FMPS_RATING")) {
         double share = 0.0;
         if (std::from_chars(text.data(), text.data() + text.size(), share).ec == std::errc() && share > 0.0 && share <= 1.0)
