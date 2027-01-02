@@ -9,6 +9,7 @@ import shutil
 import pytest
 
 from core.music_link.words import readable
+from tests._audio_core import skip_where_it_is_older
 from tests._music_process import WINDOWS, ControlProgram, house, pytestmark, until  # noqa: F401  (the fixture and the mark are for pytest)
 
 #: The accent is a sign of its own in one of the two, so these are two files that look alike.
@@ -66,9 +67,8 @@ def test_every_name_plays_is_kept_and_comes_back_as_it_was(house, songs):
     assert [song["path"] for song in window.ask("queue", first=0, most=99)["songs"]] == paths
 
 
-@pytest.mark.xfail(WINDOWS, strict=True, reason="the audio core turns the name into Windows' with MB_ERR_INVALID_CHARS "
-                                                "(native/audio/src/io/file_reader.cpp, DiskFile::open): it refuses half a pair")
 def test_a_name_that_is_no_proper_text_plays(house, songs):
+    skip_where_it_is_older()                                                 # one before ABI 21 refuses half a pair
     window = house.window()
     window.ask("open", paths=[songs["no proper text"]], play=True)
     assert until(lambda: window.state["phase"] == "playing" or window.state["trouble"])

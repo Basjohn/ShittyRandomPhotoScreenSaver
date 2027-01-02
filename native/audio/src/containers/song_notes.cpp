@@ -49,6 +49,18 @@ constexpr struct Known {
     { "TITLESORT", SongNotes::TitleSort, 2 }, { "ARTISTSORT", SongNotes::ArtistSort, 2 }, { "ALBUMSORT", SongNotes::AlbumSort, 2 },
     { "ALBUMARTISTSORT", SongNotes::AlbumArtistSort, 2 }, { "COMPOSERSORT", SongNotes::ComposerSort, 2 }, { "COMPILATION", SongNotes::Compilation, 2 },
     { "ORIGINALDATE", SongNotes::Original, 3 }, { "ORIGINALYEAR", SongNotes::Original, 4 },
+    // what hangs on a song beside its names: first ID3's own, then MP4's, then everybody's
+    { "TMOO", SongNotes::Mood, 1 }, { "POPM", SongNotes::Rating, 2 }, { "POP", SongNotes::Rating, 2 }, { "UFID", SongNotes::RecordingId, 1 },
+    { "UFI", SongNotes::RecordingId, 1 }, { "USLT", SongNotes::Lyrics, 1 }, { "ULT", SongNotes::Lyrics, 1 }, { "SYLT", SongNotes::Lyrics, 1 },
+    { "SLT", SongNotes::Lyrics, 1 }, { "rate", SongNotes::Rating, 2 }, { "\xA9lyr", SongNotes::Lyrics, 1 },
+    { "MOOD", SongNotes::Mood, 2 }, { "FMPS_RATING", SongNotes::Rating, 1 }, { "RATING", SongNotes::Rating, 3 }, { "LYRICS", SongNotes::Lyrics, 2 },
+    { "UNSYNCEDLYRICS", SongNotes::Lyrics, 2 }, { "UNSYNCED LYRICS", SongNotes::Lyrics, 2 }, { "SYNCEDLYRICS", SongNotes::Lyrics, 2 },
+    { "MUSICBRAINZ_TRACKID", SongNotes::RecordingId, 2 }, { "MusicBrainz Track Id", SongNotes::RecordingId, 2 },
+    { "MUSICBRAINZ_RELEASETRACKID", SongNotes::ReleaseTrackId, 1 }, { "MusicBrainz Release Track Id", SongNotes::ReleaseTrackId, 1 },
+    { "MUSICBRAINZ_ALBUMID", SongNotes::ReleaseId, 1 }, { "MusicBrainz Album Id", SongNotes::ReleaseId, 1 },
+    { "MUSICBRAINZ_RELEASEGROUPID", SongNotes::ReleaseGroupId, 1 }, { "MusicBrainz Release Group Id", SongNotes::ReleaseGroupId, 1 },
+    { "MUSICBRAINZ_ARTISTID", SongNotes::ArtistIds, 1 }, { "MusicBrainz Artist Id", SongNotes::ArtistIds, 1 },
+    { "MUSICBRAINZ_ALBUMARTISTID", SongNotes::AlbumArtistIds, 1 }, { "MusicBrainz Album Artist Id", SongNotes::AlbumArtistIds, 1 },
     // RIFF's chunks and AIFF's
     { "INAM", SongNotes::Title, 1, true }, { "IART", SongNotes::Artist, 1, true }, { "IPRD", SongNotes::Album, 1, true },
     { "IPRT", SongNotes::Track, 1, true }, { "ITRK", SongNotes::Track, 2, true }, { "ICRD", SongNotes::Date, 1, true },
@@ -172,6 +184,59 @@ std::vector<std::string> namesOf(const std::vector<std::string> &texts, std::str
     return names;
 }
 
+// MusicBrainz' numbers among what was written: 32 digits to the base of 16 in five groups. Whatever stands between them
+// parts them, and what is no such number is not handed on.
+std::vector<std::string> numbersOf(const std::vector<std::string> &texts)
+{
+    constexpr size_t kLetters = 36;
+    std::vector<std::string> numbers;
+    const auto isOne = [](std::string_view text) {
+        for (size_t i = 0; i < kLetters; ++i) {
+            const char c = text[i];
+            const bool isSign = i == 8 || i == 13 || i == 18 || i == 23;
+            if (isSign ? c != '-' : !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')))
+                return false;
+        }
+        return true;
+    };
+    for (const std::string &text : texts)
+        for (size_t at = 0; at + kLetters <= text.size() && numbers.size() < kMostTexts;) {
+            std::string one = text.substr(at, kLetters);
+            if (!isOne(one)) {
+                ++at;
+                continue;
+            }
+            std::transform(one.begin(), one.end(), one.begin(), [](char c) { return c >= 'A' && c <= 'F' ? char(c - 'A' + 'a') : c; });
+            if (std::find(numbers.begin(), numbers.end(), one) == numbers.end())
+                numbers.push_back(std::move(one));
+            at += kLetters;
+        }
+    return numbers;
+}
+
+// How much somebody likes the song, from 1 to 100, in words. Empty: nobody says. ID3 has a name, a zero and a byte, of which
+// each star has a stretch, as Windows reads it; Picard alone gives each star the same share of it. FMPS counts from 0 to 1. All others write stars up to 5 or go up to 100.
+std::string ratingOf(std::string_view name, std::string_view text)
+{
+    int rating = 0;
+    if (alike(name, "POPM") || alike(name, "POP")) {
+        const size_t zero = text.find('\0');
+        const int byte = zero == std::string_view::npos || zero + 1 >= text.size() ? 0 : uint8_t(text[zero + 1]);
+        if (text.substr(0, zero) == "users@musicbrainz.org")
+            rating = (byte * 100 + 127) / 255;
+        else
+            rating = byte == 0 ? 0 : byte < 32 ? 20 : byte < 96 ? 40 : byte < 160 ? 60 : byte < 224 ? 80 : 100;
+    } else if (alike(name, "FMPS_RATING")) {
+        double share = 0.0;
+        if (std::from_chars(text.data(), text.data() + text.size(), share).ec == std::errc() && share > 0.0 && share <= 1.0)
+            rating = std::max(1, int(share * 100.0 + 0.5));
+    } else {
+        rating = numberOf(text);
+        rating = rating > 100 ? 0 : rating <= 5 ? rating * 20 : rating;
+    }
+    return rating > 0 ? std::to_string(rating) : std::string();
+}
+
 std::string joined(const std::vector<std::string> &names)
 {
     std::string all;
@@ -233,6 +298,13 @@ void SongNotes::note(std::string_view name, std::string_view text)
     const Known *const is = known(name, kind_);
     if (!is || text.size() > 2 * kMostText)
         return;
+    std::string plain; // what is kept of it where that is no text
+    if (is->field == Rating)
+        text = plain = ratingOf(name, text);
+    else if (is->field == Lyrics)
+        text = text.empty() ? "" : "1"; // that there are words, and not the words
+    else if (is->name == "UFID" || is->name == "UFI") // who gave the number, a zero, the number
+        text = text.substr(0, 23) == std::string_view("http://musicbrainz.org\0", 23) ? text.substr(23) : std::string_view();
     std::vector<std::string> texts;
     for (size_t at = 0; at <= text.size() && texts.size() < kMostTexts;) {
         const size_t end = std::min(text.find('\0', at), text.size());
@@ -343,6 +415,16 @@ SongTexts SongNotes::found(CodecId codec) const
     people(AlbumArtist, AlbumArtists, found.albumArtist, found.albumArtists);
     const std::string compiled = first(Compilation);
     found.isCompilation = numberOf(compiled) > 0 || alike(compiled, "TRUE");
+    found.moods = namesOf(all(Mood));
+    found.hasLyrics = !first(Lyrics).empty();
+    found.rating = numberOf(first(Rating));
+    const auto firstNumber = [&](Field field) {
+        const std::vector<std::string> numbers = numbersOf(all(field));
+        return numbers.empty() ? std::string() : numbers.front();
+    };
+    found.recordingId = firstNumber(RecordingId), found.releaseTrackId = firstNumber(ReleaseTrackId);
+    found.releaseId = firstNumber(ReleaseId), found.releaseGroupId = firstNumber(ReleaseGroupId);
+    found.artistIds = numbersOf(all(ArtistIds)), found.albumArtistIds = numbersOf(all(AlbumArtistIds));
     place(Track, Tracks, found.track, found.tracks);
     place(Disc, Discs, found.disc, found.discs);
     const auto isDigit = [](char c) { return c >= '0' && c <= '9'; };

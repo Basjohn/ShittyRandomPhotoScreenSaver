@@ -1,13 +1,13 @@
 // The upper half of HE-AAC's sound, part by part (sbr_*.cpp), against the formulas (sbr_song.h). Real encoders' files are judged
 // by FFmpeg (judge.py).
 #include "crossed.h"
+#include "looked.h"
 #include "mp4.h"
 #include "player.h"
 
 #include <fstream>
 
 #include "../src/codecs/aac/sbr_upper.h"
-#include "../src/measure.h"
 
 using namespace srpss_audio;
 using namespace test;
@@ -967,6 +967,17 @@ TEST(he_aac_the_delay_and_the_end_in_either_count)
         prove({ .skipped = skipped, .kept = kept }, first, all - 3000 - 2048 + 600, 300);
         prove({ .skipped = skipped, .kept = 22050, .clock = 22050 }, first, 44100);
     }
+}
+
+TEST(he_aac_a_look_at_a_file_of_its_own_counts_both_halves)
+{
+    WholeSong song(44100, kArrangements[1], 24, 5, kPlain);
+    described(song, Tells::No);
+    const Bytes once = adts(song.lower);
+    Writer file;
+    while (file.data.size() < 200000)
+        file.bytes(once);
+    CHECK_SAME(proveGuess(file.data, 0.1).format.rate, 44100u); // of which the lower half alone has one in two
 }
 
 TEST(he_aac_a_jump_begins_as_far_back_as_the_codec_asks)

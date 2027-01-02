@@ -48,27 +48,28 @@ Reason refusal(const Consent &consent)
     return {};
 }
 
-DeviceOutput::DeviceOutput(std::unique_ptr<Devices> devices, std::optional<Consent> consent, double first)
+DeviceOutput::DeviceOutput(std::unique_ptr<Devices> devices, std::optional<Consent> consent, double first, bool mayAlone)
     : devices_(std::move(devices)), consent_(std::move(consent)), loudest_(consent_ ? std::pow(10.0, consent_->most / 20.0) : 1.0),
-      first_(first), left_(consent_ ? int64_t(consent_->seconds) * 1000000000 : 0)
+      first_(first), mayAlone_(mayAlone), left_(consent_ ? int64_t(consent_->seconds) * 1000000000 : 0)
 {
 }
 
 DeviceOutput::~DeviceOutput() = default;
 
 // Why nothing may be opened. Asked before a device is touched in any way.
-Reason DeviceOutput::barred() const
+Reason DeviceOutput::barred(const std::string &device) const
 {
+    const bool isAlone = table_->of(device).alone;
     if (!devices_->needsConsent())
-        return {};
+        return isAlone && !mayAlone_ ? noLeave() : Reason {};
     if (!consent_)
         return { Fault::Device, "No device is opened without somebody's consent to this run." };
-    if (route_.alone && !consent_->alone)
+    if (isAlone && !consent_->alone)
         return { Fault::Device, "The consent does not say that the device may be used alone." };
     return refusal(*consent_);
 }
 
-std::string DeviceOutput::wanted() { return route_.device.empty() ? devices_->standard() : route_.device; }
+std::string DeviceOutput::wanted() { return chosen_.empty() ? devices_->standard() : chosen_; }
 
 // Why there is nothing to play on.
 Reason DeviceOutput::nowhere()
@@ -85,7 +86,7 @@ Answer DeviceOutput::mix(const std::string &device)
     const uint32_t changes = devices_->changes();
     if (mixed_.device == device && mixed_.changes == changes)
         return Answer::Done;
-    Mixed now { device, {}, changes, route_.raw && device != refused_ && devices_->bypasses(device) == Answer::Done };
+    Mixed now { device, {}, changes, table_->of(device).raw && device != refused_ && devices_->bypasses(device) == Answer::Done };
     Answer answer = devices_->mix(device, now.raw, now.format);
     if (now.raw && refuses(answer)) {
         now.raw = false;
@@ -107,7 +108,7 @@ Answer DeviceOutput::choose(const std::string &device, const Format &track, bool
 {
     if (const Answer answer = mix(device); answer != Answer::Done)
         return answer;
-    if (!route_.alone) {
+    if (!table_->of(device).alone) {
         setup = { device, mixed_.format, false, false, mixed_.raw };
         return Answer::Done;
     }
@@ -147,18 +148,20 @@ Answer DeviceOutput::reach(const std::string &device, const Format &track, Setup
     return answer;
 }
 
-Format DeviceOutput::likely(const Format &track)
+Planned DeviceOutput::likely(const Format &track)
 {
     Setup setup;
-    if (barred().failed())
-        return track; // open() will say so
-    const std::string device = wanted();
-    if (device.empty() || choose(device, track, !stream_, setup) != Answer::Done)
-        return track;
-    return setup.format;
+    // While a stream is open it is about that one: whether the sound belongs elsewhere by now is for next() to say. Else the system
+    // is asked now, and device() goes along, so that nobody hears of another one than was planned for.
+    if (!stream_)
+        aim_ = wanted();
+    std::string device = stream_ ? used_ : aim_;
+    if (device.empty() || barred(device).failed() || choose(device, track, !stream_, setup) != Answer::Done)
+        return { std::move(device), track }; // open() will say why
+    return { std::move(device), setup.format };
 }
 
-Reason DeviceOutput::open(const Format &track, Format &given)
+Reason DeviceOutput::open(const Format &track, Planned &given)
 {
     stream_.reset();
     const Answer before = trouble_.exchange(Answer::Done);
@@ -173,10 +176,12 @@ Reason DeviceOutput::open(const Format &track, Format &given)
         state_.trouble = reason;
         return reason;
     };
-    if (Reason reason = barred(); reason.failed())
+    const std::string device = wanted(); // once: whatever follows is about this one
+    const bool isAlone = table_->of(device).alone;
+    if (Reason reason = barred(device); reason.failed())
         return failed(std::move(reason));
     if (consent_ && left_ <= 0)
-        return failed(told(Answer::Over, route_.alone));
+        return failed(told(Answer::Over, isAlone));
     if (breaks_ >= kMostBreaks) {
         breaks_ = 0;
         if (!setup_.raw)
@@ -184,11 +189,10 @@ Reason DeviceOutput::open(const Format &track, Format &given)
         refused_ = used_; // it took the way past the system's effects and does not manage it
         known_.clear();
     }
-    const std::string device = wanted();
     if (device.empty())
         return failed(nowhere());
     if (!devices_->present(device))
-        return failed(told(Answer::Gone, route_.alone));
+        return failed(told(Answer::Gone, isAlone));
 
     Setup setup;
     Answer answer = reach(device, track, setup);
@@ -201,20 +205,22 @@ Reason DeviceOutput::open(const Format &track, Format &given)
     }
     if (answer != Answer::Done || !stream_) {
         stream_.reset();
-        return failed(told(answer == Answer::Done ? Answer::Failed : answer, route_.alone));
+        return failed(told(answer == Answer::Done ? Answer::Failed : answer, isAlone));
     }
     const uint32_t frame = setup.format.channels * (setup.packed ? 3 : sampleBytes(setup.format.type));
     bytes_.assign(size_t(stream_->block()) * std::max(frame, setup.format.frameBytes()), 0);
     setup_ = setup;
-    used_ = device;
+    used_ = aim_ = device;
     worn_ = devices_->worn(device);
     opened_ = fed_ = devices_->now();
     given_ = begun_ = 0;
     running_ = reports_ = false;
     clock_.begin(setup.format.rate);
-    given = setup.format;
+    given = { device, setup.format };
+    std::string naming = stream_->named() ? "" : "The system did not take the player's name or picture, so its list of volumes may show another.";
     std::lock_guard lock(mutex_);
     state_.trouble = {};
+    state_.naming = std::move(naming);
     return {};
 }
 
@@ -344,7 +350,8 @@ Output::Step DeviceOutput::next(Reason &why)
     const uint32_t changes = devices_->changes();
     if (used_.empty() || (trouble == Answer::Done && changes == seen_ && !wished_))
         return Step::Stay;
-    Situation now { route_, used_, setup_.alone, devices_->present(used_), devices_->standard(), trouble, false, false };
+    const DeviceRow &row = table_->of(used_);
+    Situation now { { chosen_, row.alone }, used_, setup_.alone, devices_->present(used_), devices_->standard(), trouble, false, false };
     if (now.present) {
         const bool worn = devices_->worn(used_);
         now.bared = worn_ && !worn;
@@ -366,17 +373,33 @@ Output::Step DeviceOutput::next(Reason &why)
     return step;
 }
 
-Reason DeviceOutput::route(const Route &route)
+Reason DeviceOutput::route(const std::string &device)
 {
-    if (route != route_) {
+    if (device != chosen_) {
+        chosen_ = device;
         known_.clear();
         mixed_ = {};
         refused_.clear();
         wished_ = true;
     }
-    route_ = route;
     looks_ = true;
     return {};
+}
+
+void DeviceOutput::devices(std::shared_ptr<const DeviceTable> table)
+{
+    const auto differs = [&](const std::string &device) { // in how it is opened. Its volume and its speakers open nothing anew
+        const DeviceRow &was = table_->of(device), &is = table->of(device);
+        return was.alone != is.alone || was.raw != is.raw;
+    };
+    if (differs(used_) || differs(aim_)) {
+        known_.clear();
+        mixed_ = {};
+        wished_ = looks_ = true;
+    }
+    if (!refused_.empty() && differs(refused_))
+        refused_.clear(); // the user has moved the switch: it is asked again
+    table_ = std::move(table);
 }
 
 void DeviceOutput::look()
@@ -387,7 +410,7 @@ void DeviceOutput::look()
     if (changes != looked_)
         known_.clear();
     OutputState found;
-    found.device = stream_ ? used_ : wanted();
+    found.device = aim_ = stream_ ? used_ : wanted();
     devices_->list(found.devices);
     for (Endpoint &one : found.devices) {
         const Answer offered = devices_->bypasses(one.id);
@@ -396,7 +419,7 @@ void DeviceOutput::look()
             found.name = one.name;
             found.ready = true;
             found.effects = stays(offered, one.id == refused_);
-            found.raw = route_.raw && found.effects.empty();
+            found.raw = table_->of(one.id).raw && found.effects.empty();
         }
     }
     found.alone = alone();
@@ -407,6 +430,7 @@ void DeviceOutput::look()
     if (found.name.empty() && found.device == state_.device)
         found.name = state_.name; // one that is gone still has its name
     found.trouble = none || none_ ? why : state_.trouble;
+    found.naming = state_.naming;
     state_ = std::move(found);
     none_ = none;
     looked_ = changes;

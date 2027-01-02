@@ -38,9 +38,9 @@ Room with(Upmix upmix, double crossover = 0.0, RoomKind kind = RoomKind::AsTheDe
     return room;
 }
 
-Wishes wishing(const Room &room)
+Wishing wishing(const Room &room)
 {
-    Wishes wishes;
+    Wishing wishes;
     wishes.room = room;
     return wishes;
 }
@@ -500,6 +500,7 @@ TEST(what_no_room_can_be_is_refused_in_a_sentence)
     player.track(makeWav(makeLoud(48000, 2, 16, 4 * kSecond)), 1);
     player.send(Kind::Play);
     player.run(kSecond / 4);
+    const double before = player.state().quieter;
     std::vector<Room> wrong(12);
     at(wrong[0], FrontLeft).level = 24.1;
     at(wrong[1], SideRight).level = kNotANumber;
@@ -520,7 +521,7 @@ TEST(what_no_room_can_be_is_refused_in_a_sentence)
         const State state = player.state();
         CHECK(!state.results.empty() && state.results.back().kind == Result::Kind::Refused);
         CHECK(state.results.back().reason.text.size() > 20 && state.results.back().reason.text.back() == '.');
-        CHECK(state.wishes.room == good && state.staged); // what was, is
+        CHECK(state.staged && state.quieter == before); // what was, is
     }
     player.clean();
 }
@@ -540,7 +541,7 @@ Bytes stereo(const Band_ &band, uint32_t rate)
 Numbers heard(Player &player, int64_t frames) { return numbers(player.run(frames), SampleType::F32); }
 
 // The song from its start in one room, on eight speakers.
-Numbers played(const Bytes &song, const Wishes &wishes, int64_t frames)
+Numbers played(const Bytes &song, const Wishing &wishes, int64_t frames)
 {
     Player player(of(48000, 8, kSeven));
     player.sound(wishes);
@@ -703,7 +704,7 @@ TEST(a_room_that_is_changed_on_the_way_sounds_as_if_it_had_always_been_so)
 {
     const Bytes song = stereo(playing(48000, 6.0), 48000);
     Equalizing curve { {}, { { Band::Kind::Bell, 30.0, 12.0, 1.0 } }, {} };
-    std::vector<std::pair<std::string, Wishes>> wishes { { "nothing", {} } };
+    std::vector<std::pair<std::string, Wishing>> wishes { { "nothing", {} } };
     for (const auto &[name, room] : rooms())
         wishes.push_back({ name, wishing(room) });
     wishes.push_back(wishes[7]);

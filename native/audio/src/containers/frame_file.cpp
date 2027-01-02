@@ -18,6 +18,7 @@ constexpr uint64_t kSearch = 64 * 1024;  // bytes that may stand before the firs
 constexpr int kChain = 4;                // frames in a row that make a file one of these
 constexpr int kShortChain = 2;           // and where one is expected: right behind a tag or behind damage
 constexpr int64_t kDecoderDelay = 529;   // samples every layer III decoder is late
+constexpr uint64_t kSample = 64 * 1024;  // bytes of sound from which the length of all of it is guessed
 constexpr size_t kWitnesses = 8;         // frames on either side that are asked whether a wrong checksum is damage
 
 class FrameFile final : public Container {
@@ -33,9 +34,14 @@ public:
         if (!findFirst())
             return unknownFormat();
         const Notes notes = readNotes();
-        // Without notes to believe, every frame is counted once.
+        // Without notes to believe, every frame is counted once, or the number is guessed where that will do.
         int64_t frames = notes.frames;
-        if (!isTrue(notes)) {
+        if (const int64_t guessed = isTrue(notes) ? 0 : contents.mayGuess ? guess() : 0) {
+            frames = guessed;
+            contents.guessed = true;
+            if (!shape_.aac && doubles_ > 1)
+                shape_.channels = 2;
+        } else if (!isTrue(notes)) {
             settle();
             if (reader_.failed())
                 return cannotRead();
@@ -49,8 +55,11 @@ public:
             behind_ = notes.behind;
             expected_ = frames;
         }
+        if (reader_.failed())
+            return cannotRead();
         if (frames == 0)
             return damaged("The file has no sound in it.");
+        counted_ = frames;
         if (shape_.aac) {
             describeAac(contents);
         } else {
@@ -80,7 +89,7 @@ public:
         runUp_ = codec.runUp();
         if (contents.doubled) {
             shape_.samples *= 2;
-            contents.frames = std::max<int64_t>(int64_t(frames_.size()) * shape_.samples - contents.delay, 0);
+            contents.frames = std::max<int64_t>(counted_ * shape_.samples - contents.delay, 0);
         }
         return {};
     }
@@ -354,6 +363,21 @@ private:
         return count * fewest <= bytes && bytes <= count * most;
     }
 
+    // How many frames there are, by how long the first ones are on the average. At a constant rate that is right to a frame or
+    // two; else a song that begins softly looks longer than it is. It is counted from the first frame on, so another tag in
+    // front of the same sound leads to the same number. 0: so small a file, and one in which the chain breaks so early, is
+    // better read through.
+    int64_t guess()
+    {
+        const uint64_t from = next_;
+        if (end_ - std::min(from, end_) <= kSample)
+            return 0;
+        while (next_ < from + kSample)
+            if (!extend())
+                return 0;
+        return holes_.empty() && bytes_ > 0 ? std::llround(double(end_ - from) * double(count_) / double(bytes_)) : 0;
+    }
+
     // Whether there is a frame of this number, found or lost. The first hole in a file that has not been read through is the
     // time to do that.
     bool reaches(size_t index)
@@ -525,6 +549,7 @@ private:
     uint64_t first_ = 0, next_, end_ = 0;
     int64_t behind_ = 0;
     bool cut_ = false;
+    int64_t counted_ = 0;          // frames there are, or are guessed to be, when it was opened
     int64_t expected_ = 0;         // frames, by the encoder's notes. 0: they do not know this file
     std::vector<uint64_t> frames_; // where each frame begins, as far as the chain has been followed
     std::vector<Hole> holes_;      // after settle(): those of which it is not known how many frames they held

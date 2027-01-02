@@ -93,8 +93,8 @@
   {
     "name": "reader: reading ahead brings a whole file into memory",
     "file": "src/io/file_reader.cpp",
-    "code": "if (!pieces_.contains(index))",
-    "without": "if (false)",
+    "code": "const uint64_t last = std::min(place_ / kUnit + kAhead, lastUnit());",
+    "without": "const uint64_t last = std::min(place_ / kUnit, lastUnit());",
     "test": "a_file_once_read_ahead_needs_no_disk_and_may_be_deleted"
   },
   {
@@ -240,7 +240,7 @@
   {
     "name": "engine: another format gets another stream",
     "file": "src/engine/engine.cpp",
-    "code": "const bool renew = renews_ || !sounding_ || stream != format_;",
+    "code": "const bool renew = renews_ || !sounding_ || stream.format != format_;",
     "without": "const bool renew = renews_ || !sounding_;",
     "test": "a_track_of_another_format_gets_a_new_stream_and_is_exact"
   },
@@ -1003,8 +1003,8 @@
   {
     "name": "mp3: notes that count something else are not believed",
     "file": "src/containers/frame_file.cpp",
-    "code": "        if (!isTrue(notes)) {\n",
-    "without": "        if (!isTrue(notes) && (!notes.frames || notes.bytes != end_ - first_)) {\n",
+    "code": "} else if (!isTrue(notes)) {\n",
+    "without": "} else if (!isTrue(notes) && (!notes.frames || notes.bytes != end_ - first_)) {\n",
     "test": "mp3_notes_that_miscount_are_not_believed"
   },
   {
@@ -1367,8 +1367,8 @@
   {
     "name": "mp3: one channel at first and two later are stereo from the first frame on",
     "file": "src/containers/frame_file.cpp",
-    "code": "if (!shape_.aac && doubles_ > 1)",
-    "without": "if (!shape_.aac && doubles_ > ~uint64_t(0) - 1)",
+    "code": "if (!shape_.aac && doubles_ > 1)\n                shape_.channels = 2; // some",
+    "without": "if (!shape_.aac && doubles_ > ~uint64_t(0) - 1)\n                shape_.channels = 2; // some",
     "test": "mp3_a_song_that_begins_with_one_channel_is_stereo_from_its_first_frame"
   },
   {
@@ -2094,7 +2094,7 @@
   },
   {
     "name": "volume: what is no volume is refused",
-    "file": "src/engine/engine.cpp",
+    "file": "src/engine/device_table.h",
     "code": "return level >= 0.0 && level <= 1.0;",
     "without": "return level <= 1e9;",
     "test": "the_volume_is_followed_at_once_and_ends_exactly_where_it_was_set"
@@ -2109,15 +2109,15 @@
   {
     "name": "engine: volume does not wait for the control thread",
     "file": "src/engine/engine.cpp",
-    "code": "    if (command.kind == Command::Kind::Volume && isVolume(command.level))\n        render_.volume(command.level);\n    else if",
-    "without": "    if",
+    "code": "            render_.volume(command.level);\n",
+    "without": "",
     "test": "volume_mute_and_pause_act_at_once_however_long_the_system_takes_to_answer"
   },
   {
     "name": "engine: what is no volume does not get there either",
     "file": "src/engine/engine.cpp",
-    "code": "command.kind == Command::Kind::Volume && isVolume(command.level)",
-    "without": "command.kind == Command::Kind::Volume",
+    "code": "isVolume(command.level) && (command.device.empty()",
+    "without": "(command.device.empty()",
     "test": "volume_mute_and_pause_act_at_once_however_long_the_system_takes_to_answer"
   },
   {
@@ -2186,8 +2186,8 @@
   {
     "name": "engine: the output says what its stream is",
     "file": "src/engine/engine.cpp",
-    "code": "const Format stream = output_.likely(deck_->format());",
-    "without": "const Format stream = deck_->format();",
+    "code": "Planned stream = output_.likely(deck_->format());",
+    "without": "Planned stream { output_.device(), deck_->format() };",
     "test": "a_running_stream_takes_songs_of_every_rate_and_number_of_channels"
   },
   {
@@ -2277,15 +2277,15 @@
   {
     "name": "consent: it is asked for before anything else",
     "file": "src/device/device_output.cpp",
-    "code": "    if (Reason reason = barred(); reason.failed())\n        return failed(std::move(reason));\n",
+    "code": "    if (Reason reason = barred(device); reason.failed())\n        return failed(std::move(reason));\n",
     "without": "",
     "test": "nobody_hears_anything_without_a_consent"
   },
   {
     "name": "consent: a device alone needs its own",
     "file": "src/device/device_output.cpp",
-    "code": "if (route_.alone && !consent_->alone)",
-    "without": "if (route_.alone && !consent_->alone && consent_->seconds == 0)",
+    "code": "if (isAlone && !consent_->alone)",
+    "without": "if (isAlone && !consent_->alone && consent_->seconds == 0)",
     "test": "nobody_hears_anything_without_a_consent"
   },
   {
@@ -2347,21 +2347,21 @@
   {
     "name": "listener: before the press none is opened",
     "file": "src/device/door.h",
-    "code": "return shut() || setup.alone ? Answer::Barred : behind_->open(setup, stream);",
-    "without": "return setup.alone ? Answer::Barred : behind_->open(setup, stream);",
+    "code": "return shut() || (setup.alone && !alone_) ? Answer::Barred : behind_->open(setup, stream);",
+    "without": "return setup.alone && !alone_ ? Answer::Barred : behind_->open(setup, stream);",
     "test": "the_door_to_the_devices_lets_nobody_through_before_the_press_and_nobody_alone"
   },
   {
     "name": "listener: none is opened alone",
     "file": "src/device/door.h",
-    "code": "return shut() || setup.alone ? Answer::Barred : behind_->open(setup, stream);",
+    "code": "return shut() || (setup.alone && !alone_) ? Answer::Barred : behind_->open(setup, stream);",
     "without": "return shut() ? Answer::Barred : behind_->open(setup, stream);",
     "test": "the_door_to_the_devices_lets_nobody_through_before_the_press_and_nobody_alone"
   },
   {
     "name": "listener: none is asked what it takes alone",
     "file": "src/device/door.h",
-    "code": "return shut() || setup.alone ? Answer::Barred : behind_->takes(setup);",
+    "code": "return shut() || (setup.alone && !alone_) ? Answer::Barred : behind_->takes(setup);",
     "without": "return shut() ? Answer::Barred : behind_->takes(setup);",
     "test": "the_door_to_the_devices_lets_nobody_through_before_the_press_and_nobody_alone"
   },
@@ -2389,7 +2389,7 @@
   {
     "name": "an app's sound: never alone",
     "file": "src/device/door.h",
-    "code": "return shut() || setup.alone ? Answer::Barred : behind_->open(setup, stream);",
+    "code": "return shut() || (setup.alone && !alone_) ? Answer::Barred : behind_->open(setup, stream);",
     "without": "return shut() ? Answer::Barred : behind_->open(setup, stream);",
     "test": "an_apps_sound_is_heard_at_its_own_volume_from_the_first_frame_and_never_alone"
   },
@@ -2438,7 +2438,7 @@
   {
     "name": "raw: only if the user wants it",
     "file": "src/device/device_output.cpp",
-    "code": "route_.raw && device != refused_",
+    "code": "table_->of(device).raw && device != refused_",
     "without": "device != refused_",
     "test": "the_song_goes_past_the_systems_effects_and_back_and_no_frame_is_missing"
   },
@@ -2459,9 +2459,16 @@
   {
     "name": "raw: a wish in the middle of a song is followed",
     "file": "src/device/device_output.cpp",
-    "code": "        wished_ = true;\n",
-    "without": "",
+    "code": "        wished_ = looks_ = true;\n",
+    "without": "        looks_ = true;\n",
     "test": "the_song_goes_past_the_systems_effects_and_back_and_no_frame_is_missing"
+  },
+  {
+    "name": "devices: another one in the middle of a song is followed",
+    "file": "src/device/device_output.cpp",
+    "code": "        refused_.clear();\n        wished_ = true;\n",
+    "without": "        refused_.clear();\n",
+    "test": "the_system_plays_elsewhere_and_no_frame_is_missing"
   },
   {
     "name": "raw: a stream that goes the other way is opened anew",
@@ -2494,8 +2501,8 @@
   {
     "name": "raw: the user's word asks it again",
     "file": "src/device/device_output.cpp",
-    "code": "        refused_.clear();\n        wished_",
-    "without": "        wished_",
+    "code": "if (!refused_.empty() && differs(refused_))",
+    "without": "if (false && differs(refused_))",
     "test": "a_device_that_refuses_the_way_past_the_effects_plays_as_before_and_is_not_asked_again_and_again"
   },
   {
@@ -2523,7 +2530,7 @@
     "name": "raw: the state says what the stream has, and not what was wished",
     "file": "src/device/device_output.cpp",
     "code": "stream_ ? setup_.raw : found.raw",
-    "without": "stream_ ? route_.raw : found.raw",
+    "without": "stream_ ? table_->of(used_).raw : found.raw",
     "test": "a_device_that_refuses_the_way_past_the_effects_plays_as_before_and_is_not_asked_again_and_again"
   },
   {
@@ -2620,8 +2627,8 @@
   {
     "name": "engine: it is mixed again for what the device really takes",
     "file": "src/engine/engine.cpp",
-    "code": "if (!reason.failed() && !fits(given_)) {",
-    "without": "if (!reason.failed() && !fits(given_) && surprises_ > 0) {",
+    "code": "(!fits(given_) || given.device != device_)",
+    "without": "(!fits(given_) || given.device != device_) && surprises_ > 0",
     "test": "a_format_that_changes_at_the_last_moment_is_mixed_for_again"
   },
   {
@@ -3494,9 +3501,9 @@
   },
   {
     "name": "engine: a refused room changes nothing",
-    "file": "src/engine/engine.cpp",
-    "code": "refusal(wishes.room)",
-    "without": "refusal(wishes_.room)",
+    "file": "src/engine/device_table.h",
+    "code": "return refusal(row.speakers);",
+    "without": "return {};",
     "test": "what_no_room_can_be_is_refused_in_a_sentence"
   },
   {
@@ -3523,7 +3530,7 @@
   {
     "name": "engine: another room is worked out anew",
     "file": "src/engine/engine.cpp",
-    "code": "staging_->room != wishes_.room || ",
+    "code": "staging_->room != room() || ",
     "without": "",
     "test": "a_room_that_is_changed_on_the_way_sounds_as_if_it_had_always_been_so"
   },
@@ -4699,22 +4706,22 @@
   {
     "name": "reader: what cannot be read ahead ends nothing yet",
     "file": "src/io/file_reader.cpp",
-    "code": "                missed_ = index;",
-    "without": "                missed_ = index, failed_ = true;",
+    "code": "            missed_ = index;",
+    "without": "            missed_ = index, failed_ = true;",
     "test": "what_cannot_be_read_ahead_is_tried_when_it_is_wanted_and_then_not_before_somebody_says_so"
   },
   {
     "name": "reader: it is not tried again before it is wanted",
     "file": "src/io/file_reader.cpp",
-    "code": "if (index != missed_ && held(index))",
-    "without": "if (held(index))",
+    "code": "if (index != missed_ && fetched(index, kAtOnce))",
+    "without": "if (fetched(index, kAtOnce))",
     "test": "what_cannot_be_read_ahead_is_tried_when_it_is_wanted_and_then_not_before_somebody_says_so"
   },
   {
     "name": "reader: a disk that is gone is asked for nothing more",
     "file": "src/io/file_reader.cpp",
-    "code": "            if (failed_)\n                return nullptr; //",
-    "without": "            //",
+    "code": "        if (failed_)\n            return nullptr; //",
+    "without": "        //",
     "test": "what_cannot_be_read_ahead_is_tried_when_it_is_wanted_and_then_not_before_somebody_says_so"
   },
   {
@@ -4958,7 +4965,7 @@
   {
     "name": "reader: and as many again once something was read",
     "file": "src/io/file_reader.cpp",
-    "code": "            tries_ = 0;\n",
+    "code": "        tries_ = 0;\n",
     "without": "",
     "test": "a_file_that_is_there_again_is_read_on_and_another_one_in_its_place_is_not"
   },
@@ -5280,14 +5287,14 @@
   {
     "name": "exact: a song that waits for another device is mixed anew",
     "file": "src/engine/engine.cpp",
-    "code": "(exact() != through_.exact || (",
-    "without": "(false || (",
+    "code": "(exact() != through_.exact || ",
+    "without": "(",
     "test": "a_song_that_waits_is_mixed_anew_when_its_device_becomes_ours_or_does_not"
   },
   {
     "name": "exact: it is the device that is there",
     "file": "src/device/device_output.h",
-    "code": "return stream_ ? setup_.alone : route_.alone;",
+    "code": "return stream_ ? setup_.alone : table_->of(aim_).alone;",
     "without": "return stream_ ? setup_.alone : false;",
     "test": "a_song_that_waits_is_mixed_anew_when_its_device_becomes_ours_or_does_not"
   },
@@ -6340,5 +6347,292 @@
     "code": "- ground + 1e-6;",
     "without": "- ground;",
     "test": "a_voice_that_never_changes_has_its_own_height_and_not_the_lowest_one"
+  },
+  {
+    "name": "devices: an unknown one is no louder than what was heard",
+    "file": "src/engine/engine.cpp",
+    "code": "row ? row->volume : isSaid_ ? std::min(volume_, most) : most;",
+    "without": "row ? row->volume : most;",
+    "test": "a_device_nobody_knows_is_never_louder_than_what_was_heard_nor_than_it_may_begin"
+  },
+  {
+    "name": "devices: an unknown one begins no louder than it may",
+    "file": "src/engine/engine.cpp",
+    "code": "row ? row->volume : isSaid_ ? std::min(volume_, most) : most;",
+    "without": "row ? row->volume : isSaid_ ? volume_ : most;",
+    "test": "a_device_nobody_knows_is_never_louder_than_what_was_heard_nor_than_it_may_begin"
+  },
+  {
+    "name": "devices: each has its own volume",
+    "file": "src/engine/engine.cpp",
+    "code": "    ++turns_;\n    loud(level);",
+    "without": "    ++turns_;\n    volume_ = level;",
+    "test": "a_louder_device_rises_and_a_softer_one_never_starts_louder"
+  },
+  {
+    "name": "devices: a volume for another one is not heard at once",
+    "file": "src/engine/engine.cpp",
+    "code": "isVolume(command.level) && (command.device.empty() || command.device == ears_)",
+    "without": "isVolume(command.level)",
+    "test": "a_volume_is_for_the_device_it_names_however_late_the_engine_hears_of_it"
+  },
+  {
+    "name": "devices: nor when it is carried out",
+    "file": "src/engine/engine.cpp",
+    "code": "        if (command.device.empty() || command.device == ears_) {\n            isSaid_",
+    "without": "        {\n            isSaid_",
+    "test": "a_volume_is_for_the_device_it_names_however_late_the_engine_hears_of_it"
+  },
+  {
+    "name": "devices: a volume that was heard at once stays with its device",
+    "file": "src/engine/engine.cpp",
+    "code": "spoken_.number <= last_ || spoken_.turn != turns_",
+    "without": "spoken_.number <= last_",
+    "test": "a_volume_is_for_the_device_it_names_however_late_the_engine_hears_of_it"
+  },
+  {
+    "name": "devices: a stream on another than was planned is mixed anew",
+    "file": "src/engine/engine.cpp",
+    "code": "(!fits(given_) || given.device != device_)",
+    "without": "!fits(given_)",
+    "test": "a_stream_on_another_device_than_was_planned_is_mixed_for_that_one"
+  },
+  {
+    "name": "devices: another one during a pause is planned for at once",
+    "file": "src/engine/engine.cpp",
+    "code": "output_.device() != device_ || ",
+    "without": "",
+    "test": "another_device_during_a_pause_has_its_own_speakers_before_anybody_plays"
+  },
+  {
+    "name": "devices: what changes for others opens nothing and asks nothing",
+    "file": "src/device/device_output.cpp",
+    "code": "if (differs(used_) || differs(aim_)) {",
+    "without": "if (true) {",
+    "test": "a_table_that_changes_other_rows_only_touches_nothing"
+  },
+  {
+    "name": "devices: a wrong table changes nothing",
+    "file": "src/engine/engine.cpp",
+    "code": "    if (Reason reason = refusal(*command.table); reason.failed())\n        return reason;\n",
+    "without": "",
+    "test": "a_table_with_one_thing_wrong_is_refused_whole"
+  },
+  {
+    "name": "devices: each has one row",
+    "file": "src/engine/device_table.h",
+    "code": "row.device.empty() || table.find(row.device) != &row",
+    "without": "row.device.empty()",
+    "test": "a_table_with_one_thing_wrong_is_refused_whole"
+  },
+  {
+    "name": "devices: there are 64 rows at most",
+    "file": "src/engine/device_table.h",
+    "code": "table.rows.size() > DeviceTable::kMost",
+    "without": "table.rows.size() > 2 * DeviceTable::kMost",
+    "test": "a_table_with_one_thing_wrong_is_refused_whole"
+  },
+  {
+    "name": "devices: nothing is asked before it may be opened",
+    "file": "src/device/device_output.cpp",
+    "code": "if (device.empty() || barred(device).failed() || choose(",
+    "without": "if (device.empty() || choose(",
+    "test": "a_table_before_anybody_has_pressed_play_opens_nothing"
+  },
+  {
+    "name": "devices: what is heard later moves the clock",
+    "file": "src/engine/render.cpp",
+    "code": "heard.time + later_.load()",
+    "without": "heard.time",
+    "test": "a_device_heard_later_than_it_says_moves_the_clock_and_no_sound"
+  },
+  {
+    "name": "leave: without it no device is ours alone, and that is said",
+    "file": "src/device/device_output.cpp",
+    "code": "return isAlone && !mayAlone_ ? noLeave() : Reason {};",
+    "without": "return Reason {};",
+    "test": "a_device_alone_needs_an_engine_that_was_made_with_that_leave"
+  },
+  {
+    "name": "leave: nor is memory",
+    "file": "src/engine/memory_output.cpp",
+    "code": "    if (row_.alone && !mayAlone_)\n        return noLeave();\n",
+    "without": "",
+    "test": "memory_is_one_device_and_takes_the_table"
+  },
+  {
+    "name": "names: half of a letter is one",
+    "file": "src/io/file_name.cpp",
+    "code": "(n == 3 && letter < 0x800)",
+    "without": "(n == 3 && (letter < 0x800 || (letter >= 0xD800 && letter < 0xE000)))",
+    "test": "a_name_is_taken_unit_for_unit_and_what_is_none_is_refused"
+  },
+  {
+    "name": "names: no letter is longer than it has to be",
+    "file": "src/io/file_name.cpp",
+    "code": "(n == 3 && letter < 0x800) || ",
+    "without": "",
+    "test": "a_name_is_taken_unit_for_unit_and_what_is_none_is_refused"
+  },
+  {
+    "name": "names: what goes up stays on its drive and its share",
+    "file": "src/io/file_name.cpp",
+    "code": "if (parts.size() > fixed)",
+    "without": "if (fixed && !parts.empty())",
+    "test": "every_absolute_name_gets_the_long_form_of_the_same_place"
+  },
+  {
+    "name": "names: a share has a form of its own",
+    "file": "src/io/file_name.cpp",
+    "code": "isShare ? u\"\\\\\\\\?\\\\UNC\" : u\"\\\\\\\\?\"",
+    "without": "u\"\\\\\\\\?\"",
+    "test": "every_absolute_name_gets_the_long_form_of_the_same_place"
+  },
+  {
+    "name": "reader: a look at a place asks for no more than is there",
+    "file": "src/io/file_reader.cpp",
+    "code": "fetched(index, std::max<uint64_t>(before, 1))",
+    "without": "fetched(index, std::max<uint64_t>(before, kAtOnce))",
+    "test": "a_look_at_a_file_costs_little_and_reading_on_comes_in_long_pieces"
+  },
+  {
+    "name": "reader: who reads on gets longer pieces",
+    "file": "src/io/file_reader.cpp",
+    "code": "fetched(index, std::max<uint64_t>(before, 1))",
+    "without": "fetched(index, 1)",
+    "test": "a_look_at_a_file_costs_little_and_reading_on_comes_in_long_pieces"
+  },
+  {
+    "name": "reader: nothing that is there is asked for again",
+    "file": "src/io/file_reader.cpp",
+    "code": "index + count <= lastUnit() && !pieceOf(index + count)",
+    "without": "index + count <= lastUnit()",
+    "test": "a_look_at_a_file_costs_little_and_reading_on_comes_in_long_pieces"
+  },
+  {
+    "name": "reader: what was not used for the longest time makes room",
+    "file": "src/io/file_reader.cpp",
+    "code": "while (held_ + count > kKept) {",
+    "without": "while (held_ + count > 100 * kKept) {",
+    "test": "a_look_at_a_file_costs_little_and_reading_on_comes_in_long_pieces"
+  },
+  {
+    "name": "length: what is played is never guessed",
+    "file": "src/containers/frame_file.cpp",
+    "code": "contents.mayGuess ? guess() : 0",
+    "without": "guess()",
+    "test": "mp3_a_look_at_a_file_that_says_its_length_nowhere_is_near_it_and_what_plays_it_has_it"
+  },
+  {
+    "name": "length: a look does not read the file through",
+    "file": "src/containers/frame_file.cpp",
+    "code": "contents.mayGuess ? guess() : 0",
+    "without": "contents.mayGuess ? 0 * guess() : 0",
+    "test": "mp3_a_look_at_a_file_that_says_its_length_nowhere_is_near_it_and_what_plays_it_has_it"
+  },
+  {
+    "name": "length: a guess knows of the second channel",
+    "file": "src/containers/frame_file.cpp",
+    "code": "            contents.guessed = true;\n            if (!shape_.aac && doubles_ > 1)\n",
+    "without": "            contents.guessed = true;\n            if (!shape_.aac && doubles_ > 1000000)\n",
+    "test": "mp3_a_look_at_a_file_that_says_its_length_nowhere_is_near_it_and_what_plays_it_has_it"
+  },
+  {
+    "name": "length: a guess counts from the first frame",
+    "file": "src/containers/frame_file.cpp",
+    "code": "std::llround(double(end_ - from) * double(count_)",
+    "without": "std::llround(double(end_) * double(count_)",
+    "test": "mp3_another_tag_changes_nothing_of_a_song_seen_from_outside"
+  },
+  {
+    "name": "length: a tag is no packed sound",
+    "file": "src/containers/frame_file.cpp",
+    "code": "contents.packed = end_ - std::min(first_, end_);",
+    "without": "contents.packed = end_;",
+    "test": "mp3_another_tag_changes_nothing_of_a_song_seen_from_outside"
+  },
+  {
+    "name": "length: HE-AAC counts the guessed ones and not the found",
+    "file": "src/containers/frame_file.cpp",
+    "code": "std::max<int64_t>(counted_ * shape_.samples",
+    "without": "std::max<int64_t>(int64_t(frames_.size()) * shape_.samples",
+    "test": "he_aac_a_look_at_a_file_of_its_own_counts_both_halves"
+  },
+  {
+    "name": "length: a guess goes by how long a frame is on the average",
+    "file": "src/containers/frame_file.cpp",
+    "code": "double(count_) / double(bytes_)",
+    "without": "double(2 * count_) / double(bytes_)",
+    "test": "aac_a_look_at_a_file_of_its_own_is_near_its_length_and_what_plays_it_has_it"
+  },
+  {
+    "name": "rating: each star has its stretch",
+    "file": "src/containers/song_notes.cpp",
+    "code": "byte < 96 ? 40",
+    "without": "byte < 64 ? 40",
+    "test": "a_rating_is_told_on_one_scale_whoever_wrote_it"
+  },
+  {
+    "name": "rating: Picard counts otherwise",
+    "file": "src/containers/song_notes.cpp",
+    "code": "== \"users@musicbrainz.org\"",
+    "without": "== \"nobody\"",
+    "test": "a_rating_is_told_on_one_scale_whoever_wrote_it"
+  },
+  {
+    "name": "rating: a few are stars",
+    "file": "src/containers/song_notes.cpp",
+    "code": "rating <= 5 ? rating * 20 : rating",
+    "without": "rating",
+    "test": "a_rating_is_told_on_one_scale_whoever_wrote_it"
+  },
+  {
+    "name": "rating: the finer one counts",
+    "file": "src/containers/song_notes.cpp",
+    "code": "{ \"FMPS_RATING\", SongNotes::Rating, 1 }",
+    "without": "{ \"FMPS_RATING\", SongNotes::Rating, 4 }",
+    "test": "a_rating_is_told_on_one_scale_whoever_wrote_it"
+  },
+  {
+    "name": "mood: ID3 has a frame for it",
+    "file": "src/containers/song_notes.cpp",
+    "code": "{ \"TMOO\", SongNotes::Mood, 1 }",
+    "without": "{ \"TMOO\", SongNotes::Comment, 1 }",
+    "test": "every_kind_of_tag_tells_what_hangs_on_a_song_beside_its_names"
+  },
+  {
+    "name": "words: a frame without any has none",
+    "file": "src/containers/tags.cpp",
+    "code": "!texts.next().empty() : frame.size() > 8",
+    "without": "(texts.next(), true) : frame.size() > 8",
+    "test": "every_kind_of_tag_tells_what_hangs_on_a_song_beside_its_names"
+  },
+  {
+    "name": "numbers: somebody else's is not MusicBrainz'",
+    "file": "src/containers/song_notes.cpp",
+    "code": "text.substr(23) : std::string_view();",
+    "without": "text.substr(23) : text;",
+    "test": "every_kind_of_tag_tells_what_hangs_on_a_song_beside_its_names"
+  },
+  {
+    "name": "numbers: what is none is not handed on",
+    "file": "src/containers/song_notes.cpp",
+    "code": "            if (!isOne(one)) {\n",
+    "without": "            if (!isOne(one) && at > 0) {\n",
+    "test": "every_kind_of_tag_tells_what_hangs_on_a_song_beside_its_names"
+  },
+  {
+    "name": "numbers: they are written in small letters",
+    "file": "src/containers/song_notes.cpp",
+    "code": "char(c - 'A' + 'a') : c; });",
+    "without": "char(c + 0) : c; });",
+    "test": "every_kind_of_tag_tells_what_hangs_on_a_song_beside_its_names"
+  },
+  {
+    "name": "mp4: a name of their own may have several values",
+    "file": "src/containers/mp4_file.cpp",
+    "code": "rest.begin = data.end) {\n                    if (data.size() < 9",
+    "without": "rest.begin = rest.end) {\n                    if (data.size() < 9",
+    "test": "every_kind_of_tag_tells_what_hangs_on_a_song_beside_its_names"
   }
 ]

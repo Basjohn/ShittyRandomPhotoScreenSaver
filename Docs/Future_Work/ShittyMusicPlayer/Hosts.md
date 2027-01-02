@@ -205,9 +205,9 @@ How the switch goes:
   button.
 - [ ] **Volume mixer and media keys.** Windows gives a sound the icon of the window it belongs to, and this process has
   none. It sets name, icon and grouping itself (`IAudioSessionControl`), and one application ID is shared by all our
-  processes, so mixer and media overlay say SRPSS and nothing else. The core can be given a name since step 2b, but only
-  for the app's own sounds, and sets nothing on Windows: name and icon are to come from the process when it makes the
-  engine ([audio audit,
+  processes, so mixer and media overlay say SRPSS and nothing else. The process gives the core its name, its picture and
+  one group for all our music when it makes the engine (`smp/host/sound.py`, 2 January). Left: a look at Windows' mixer
+  in the first run that is heard, the application ID, and whether mail sounds belong in the same entry ([audio audit,
   D5](../../Audits/Code_Audit_Audio_Core_2026-12-24.md#d5-the-volume-mixer-shows-no-name)).
 - [ ] **Tray:** one icon, the app's.
 - [ ] **Its end.** The music ends with the last window of the Dashboard or the player; a Screensaver that is connected

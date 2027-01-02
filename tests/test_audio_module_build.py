@@ -248,6 +248,16 @@ def test_the_judge_of_a_songs_words_misses_none(judges):
     assert notes.differences({key: value for key, value in wishes.items() if key != "disc"}, mine, other)      # and one that nobody asked for
 
 
+def test_the_judge_of_a_songs_words_holds_no_guessed_length_against_ffmpegs(judges, monkeypatch, tmp_path):
+    notes = judges.judge_notes
+    told = {"title": "x", "seconds": 2.0, "cover": False, "fault": "", "reason": "", "estimated": False}
+    monkeypatch.setattr(notes.subprocess, "run", lambda *_args, **_more: types.SimpleNamespace(returncode=0, stdout=json.dumps(told), stderr=""))
+    assert notes.ours(tmp_path / "program", tmp_path / "song.mp3", tmp_path / "scratch") == {"title": "x", "seconds": 2.0}
+    told["estimated"] = True
+    with pytest.raises(ValueError, match="estimates"):
+        notes.ours(tmp_path / "program", tmp_path / "song.mp3", tmp_path / "scratch")
+
+
 @pytest.mark.parametrize("kind", ["mp3", "vorbis", "opus", "aac", "aac with noise", "vectors"])
 def test_no_judge_lets_a_sound_pass_that_is_no_number(judges, kind):
     """Such a sound is above no limit. It may be the last sample of all, where nobody listens for noise or a fade ends."""
@@ -734,7 +744,7 @@ SYSTEM_HEADERS = {"windows.h", "sddl.h", "dirent.h", "fcntl.h", "sys/eventfd.h",
                   "dlfcn.h", "Python.h", "emmintrin.h"}
 #: What reaches a sound device, each in the one file that may.
 DEVICE_HEADERS = {
-    "device/wasapi.cpp": {"mmreg.h", "objbase.h", "propidl.h", "audioclient.h", "avrt.h", "mmdeviceapi.h", "propsys.h"},
+    "device/wasapi.cpp": {"mmreg.h", "objbase.h", "propidl.h", "audioclient.h", "audiopolicy.h", "avrt.h", "mmdeviceapi.h", "propsys.h"},
     "io/behind.cpp": {"pthread.h", "sched.h"},
     "device/pulse.cpp": {"pthread.h", "sched.h", "sys/time.h", "pulse/pulseaudio.h"},
 }

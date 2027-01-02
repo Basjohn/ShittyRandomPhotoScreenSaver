@@ -20,6 +20,12 @@ std::vector<Setup> offers(const std::string &device, const Format &track, const 
 // The first of them the device takes. Unfit: none. Any other answer than Done and Unfit ends the search.
 Answer pick(const std::vector<Setup> &offered, const std::function<Answer(const Setup &)> &takes, Setup &picked);
 
+// Where the user wants the sound to go, and what holds for the device in question.
+struct Route {
+    std::string device; // empty: wherever the system plays
+    bool alone = false; // as in DeviceRow
+};
+
 // What is known when something has happened to the devices or to the stream.
 struct Situation {
     Route route;          // what the user wants

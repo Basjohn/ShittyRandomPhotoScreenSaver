@@ -2,12 +2,14 @@
 
 #include <condition_variable>
 #include <cstdint>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <vector>
 
 #include "../base/format.h"
 #include "../base/reason.h"
+#include "device_table.h"
 
 namespace srpss_audio {
 
@@ -30,13 +32,11 @@ struct Endpoint {
     bool operator==(const Endpoint &) const = default;
 };
 
-// Where the user wants the sound to go.
-struct Route {
-    std::string device; // the system's name of it; empty: wherever the system plays
-    bool alone = false; // for us only, past the system's mixer. Never chosen by anyone but the user
-    bool raw = false;   // past the system's effects, where a device offers that: shared as before
-
-    bool operator==(const Route &) const = default;
+// A stream before it is opened, and what has become of it: on which device, and what it takes. Both are said together, so that
+// nobody asks twice which device it is and plans for one what goes to another.
+struct Planned {
+    std::string device; // the system's name of it. Empty: there is none
+    Format format;
 };
 
 // The output as the user sees it.
@@ -45,6 +45,7 @@ struct OutputState {
     bool alone = false;       // it is ours alone
     bool raw = false;         // its sound goes past the system's effects
     std::string effects;      // why it cannot. Empty: it can
+    std::string naming;       // why the system does not show who plays there. Empty: it does, or nothing has played yet
     bool ready = false;       // it is there
     Reason trouble;           // why the last stream ended by itself or could not begin
     uint64_t gaps = 0;        // how often a device ran out of sound because the computer was too busy to bring more
@@ -66,9 +67,10 @@ public:
 
     virtual ~Output() = default;
     // What a stream for sound like this would most likely be. Opens nothing: the last word is open()'s.
-    virtual Format likely(const Format &track) = 0;
-    // Begins a new stream at frame 0. `given` is what the output really takes.
-    virtual Reason open(const Format &track, Format &given) = 0;
+    virtual Planned likely(const Format &track) = 0;
+    // Begins a new stream at frame 0. `given` is where it is and what it really takes, which may be another device than was planned
+    // for: the system has changed its mind meanwhile.
+    virtual Reason open(const Format &track, Planned &given) = 0;
     virtual void start() = 0;
     virtual void stop() = 0;
     virtual void close() = 0;
@@ -92,20 +94,29 @@ public:
     virtual void listen(Bell *) { }           // is rung when the devices change
     virtual void look() { }                   // brings state() up to date then
     virtual Step next(Reason &) { return Step::Stay; }
-    virtual Reason route(const Route &) { return unsupported("This output has no devices to choose from."); }
-    virtual OutputState state() { return {}; }
+    // Where the user wants the sound to go; empty: wherever the system plays.
+    virtual Reason route(const std::string &device) = 0;
+    // What holds for each device, in place of all that was said before. It opens nothing, and interrupts only what changes for the
+    // device in use.
+    virtual void devices(std::shared_ptr<const DeviceTable> table) = 0;
+    virtual std::string device() = 0; // the one in use, or the one that would be used, as of the last look() or likely()
+    virtual OutputState state() = 0;
 };
 
 // The output for everything but the finished player: it keeps what it is given and touches no device. Its clock stands
-// still until the test moves it.
+// still until the test moves it. It is one device that is always there, so whatever holds for a device can be tried on it.
 class MemoryOutput final : public Output {
 public:
     // With a format it is like a shared device, whose stream is the same for every track. Without one it takes them all.
     // `alone`: a device that has one format can be ours alone, too. One that takes all of them always is.
-    explicit MemoryOutput(const Format &fixed = {}, bool alone = false) : fixed_(fixed), alone_(alone || !fixed.rate) { }
+    // `mayAlone`: it may be wished for alone.
+    explicit MemoryOutput(const Format &fixed = {}, bool alone = false, bool mayAlone = false)
+        : fixed_(fixed), alone_(alone || !fixed.rate), mayAlone_(mayAlone) { }
 
-    Format likely(const Format &wish) override { return fixed_.rate ? fixed_ : wish; }
-    Reason open(const Format &wish, Format &given) override;
+    static constexpr const char *kDevice = "memory";
+
+    Planned likely(const Format &wish) override { return { kDevice, fixed_.rate ? fixed_ : wish }; }
+    Reason open(const Format &wish, Planned &given) override;
     void start() override;
     void stop() override;
     void close() override;
@@ -114,7 +125,11 @@ public:
     Moment heard(int64_t given) override;
     void wake() override;
     int64_t now() override;
-    bool alone() override { return alone_; }
+    bool alone() override;
+    Reason route(const std::string &device) override;
+    void devices(std::shared_ptr<const DeviceTable> table) override;
+    std::string device() override { return kDevice; }
+    OutputState state() override;
 
     // The test's side. Moves the clock on by `frames` and returns when the render thread has delivered them all; while
     // the output is stopped, time passes and nothing is wanted.
@@ -130,7 +145,7 @@ private:
     int64_t time() const;
 
     const Format fixed_;
-    const bool alone_;
+    const bool alone_, mayAlone_;
     std::mutex mutex_; // its own, not the core's counted one: waiting for the output is the render thread's one wait
     std::condition_variable wanted_, given_;
     std::vector<uint8_t> bytes_;
@@ -138,6 +153,7 @@ private:
     uint32_t due_ = 0, opened_ = 0;
     int64_t begun_ = 0, passed_ = 0; // the time this stream began, and the frames that have passed since
     bool running_ = false, woken_ = false;
+    DeviceRow row_ {}; // what holds for it
 };
 
 } // namespace srpss_audio

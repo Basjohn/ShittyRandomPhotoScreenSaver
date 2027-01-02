@@ -74,9 +74,9 @@ Line lineOf(const std::vector<Stretch> &stretches)
     return line;
 }
 
-using Planned = std::shared_ptr<const NightPlan>;
+using Worked = std::shared_ptr<const NightPlan>;
 
-Planned planOf(Line line, const NightSong::Wish &wish = {})
+Worked planOf(Line line, const NightSong::Wish &wish = {})
 {
     NightSong song;
     song.learn(std::move(line));
@@ -230,7 +230,7 @@ TEST(night_mode_gives_every_section_of_a_song_one_level)
         if (one.loudness > -30.0) // the quietest do not count for the whole
             sum += Weighing::toPower(one.loudness) * one.seconds, all += one.seconds;
     const double whole = Weighing::toLoudness(sum / all);
-    const Planned plan = planOf(line);
+    const Worked plan = planOf(line);
     const std::vector<Held> held = heldBy(*plan, all + 60.0);
     note(told(held));
     CHECK_SAME(held.size(), song.size());
@@ -248,7 +248,7 @@ TEST(night_mode_gives_every_section_of_a_song_one_level)
     for (double at = 0.0; at < begins; at += 0.01)
         CHECK(std::abs(plan->at(at + 0.01).gain - plan->at(at).gain) < 3.0 * 0.01 + 1e-9);
     // Of an album whose songs are to stay as unlike as they are, all of it lies so much lower or higher.
-    const Planned soft = planOf(line, { .album = whole + 6.0 });
+    const Worked soft = planOf(line, { .album = whole + 6.0 });
     for (const Held &one : held)
         CHECK(std::abs(soft->at(one.from + 0.1).gain - std::min(one.gain + 3.0, 12.0)) < 1.0);
     CHECK(soft->at(1e6).gain == soft->at(begins).gain && plan->at(1e6).gain == plan->at(begins).gain);
@@ -274,7 +274,7 @@ TEST(what_is_shorter_than_a_section_and_what_nobody_would_tell_apart_moves_nothi
         std::vector<Stretch> song;
         for (int64_t k = 5 + random.below(60); k > 0; --k)
             song.push_back({ -10.0 - 20.0 * random.unit(), 0.5 * double(1 + random.below(50)) });
-        const Planned plan = planOf(lineOf(song));
+        const Worked plan = planOf(lineOf(song));
         double seconds = 0.0, last = -1e9;
         for (const Stretch &one : song)
             seconds += one.seconds;
@@ -362,7 +362,7 @@ TEST(silence_is_not_lifted_and_a_song_dies_away_as_it_was_mixed)
     }
     note("so many dB quieter, lifted by so many: " + text);
     // Silence between two quiet parts: the lift goes and comes back inside it, where nobody hears it move.
-    const Planned paused = planOf(lineOf({ { -14, 60 }, { -30, 30 }, { -80, 10 }, { -30, 30 }, { -14, 60 } }));
+    const Worked paused = planOf(lineOf({ { -14, 60 }, { -30, 30 }, { -80, 10 }, { -30, 30 }, { -14, 60 } }));
     CHECK(paused->at(89.9).gain == paused->at(70.0).gain && paused->at(100.1).gain == paused->at(70.0).gain && paused->at(95.0).gain == 0.0);
     // A song that fades out does not get louder on its way, but one with a quiet end does.
     std::vector<Stretch> fades { { -24, 30 }, { -12, 60 } }, soft = fades;
@@ -382,7 +382,7 @@ TEST(a_mix_of_ten_hours_is_planned_in_a_moment)
     for (const auto &song : { mix, still }) {
         const Line line = lineOf(song);
         const auto begins = std::chrono::steady_clock::now();
-        const Planned plan = planOf(line);
+        const Worked plan = planOf(line);
         const double took = std::chrono::duration<double>(std::chrono::steady_clock::now() - begins).count();
         note("ten hours take " + shown(1000.0 * took, 0) + " ms, " + std::to_string(line.size()) + " bytes, " + std::to_string(heldBy(*plan, 36000.0).size()) + " sections");
         CHECK(took < 2.0);
@@ -452,7 +452,7 @@ TEST(behind_a_jump_the_gain_is_what_playing_on_gives_to_the_bit)
     // The same in the player, whose output has another rate than the song: against the same jump without Night Mode.
     const Numbers song = made(44100, 2, 60.0, steps({ 0, -20, 4, -12 }, 15.0));
     const Bytes file = wav(44100, 2, song);
-    const Planned plan = planOf(lineOf(file));
+    const Worked plan = planOf(lineOf(file));
     for (const double second : { 0.0, 12.0, 15.5, 27.0, 29.5, 33.0, 46.0 }) {
         const Case at("to second " + shown(second));
         Numbers sounds[2];
@@ -577,7 +577,7 @@ TEST(night_mode_comes_and_goes_within_a_second_and_without_a_step)
 {
     const Numbers song = made(48000, 2, 60.0, steps({ -20, 6, -20, 0 }, 15.0));
     const Bytes file = wav(48000, 2, song);
-    const Planned plan = planOf(lineOf(file));
+    const Worked plan = planOf(lineOf(file));
     Player player(of(48000, 2));
     player.track(file, 1, 0, {}, lineOf(file));
     player.send(Kind::Play);
@@ -610,7 +610,7 @@ TEST(a_line_that_comes_in_the_middle_of_a_song_is_gone_over_to_slowly)
 {
     const Numbers song = made(48000, 2, 60.0, steps({ -14, 4, -14 }, 20.0));
     const Bytes file = wav(48000, 2, song);
-    const Planned plan = planOf(lineOf(file));
+    const Worked plan = planOf(lineOf(file));
     for (const int64_t second : { 6, 18, 25, 39 }) { // in the middle of a section, and beside a change
         const Case at("known at second " + std::to_string(second));
         Player player(of(48000, 2));
@@ -772,7 +772,7 @@ TEST(a_song_of_several_parts_has_one_plan)
     const Bytes file = makeChangingFlac({ part(48000, 0.0, 22.016), part(44100, 22.016, 37.984) });
     const Line line = lineOf(file);
     CHECK_SAME(line.size(), size_t(240));
-    const Planned plan = planOf(line);
+    const Worked plan = planOf(line);
     CHECK_SAME(heldBy(*plan, 60.0).size(), size_t(4));
     Numbers sounds[2];
     for (const bool on : { false, true }) {

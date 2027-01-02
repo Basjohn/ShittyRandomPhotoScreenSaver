@@ -1,5 +1,6 @@
 // AAC, against the formulas (aac_song.h). Real encoders' files are judged by FFmpeg (judge.py).
 #include "aac_song.h"
+#include "looked.h"
 
 using namespace srpss_audio;
 using namespace test;
@@ -196,6 +197,21 @@ TEST(aac_in_a_file_of_its_own)
         prove(joined({ Writer().text("ID3").be(0x0400, 2).be(0, 1).be(100, 4).data, Bytes(100, 0xFF), adts(song),
                        Writer().text("TAG").bytes(Bytes(125, 0xFF)).data }), song);
         prove(joined({ Bytes(1234, 0xFF), adts(song) }), song);
+    }
+}
+
+TEST(aac_a_look_at_a_file_of_its_own_is_near_its_length_and_what_plays_it_has_it)
+{
+    for (const uint32_t parts : { 1u, 2u }) { // packets in a frame
+        const Case at(std::to_string(parts) + " packets in a frame");
+        const Bytes once = adts(makeSong(48000, kArrangements[1], 24, 7, { .level = 1e3 }), parts == 2, parts);
+        Writer file;
+        while (file.data.size() < 300000)
+            file.bytes(once);
+        const Probed is = proveGuess(file.data, 0.1), tagged = looked(joined({ id3Tag(3, { textFrame("TITLE=x") }), file.data }));
+        CHECK(tagged.guessed);
+        CHECK_SAME(tagged.frames, is.frames);
+        CHECK_SAME(tagged.packed, is.packed);
     }
 }
 

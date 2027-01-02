@@ -28,12 +28,13 @@ Reason refusal(const Consent &consent); // what is wrong with it; empty: nothing
 // knows what is heard when. The device itself is behind Devices.
 class DeviceOutput final : public Output {
 public:
-    explicit DeviceOutput(std::unique_ptr<Devices> devices, std::optional<Consent> consent = {}, double first = 1.0);
+    explicit DeviceOutput(std::unique_ptr<Devices> devices, std::optional<Consent> consent = {}, double first = 1.0,
+                          bool alone = false); // the last: it may have a device for itself. A consent says that by itself
     ~DeviceOutput() override;
 
-    Format likely(const Format &track) override;
-    bool alone() override { return stream_ ? setup_.alone : route_.alone; }
-    Reason open(const Format &track, Format &given) override;
+    Planned likely(const Format &track) override;
+    bool alone() override { return stream_ ? setup_.alone : table_->of(aim_).alone; }
+    Reason open(const Format &track, Planned &given) override;
     void start() override { } // the render thread starts the device as soon as it has filled it
     void stop() override;
     void close() override;
@@ -51,11 +52,13 @@ public:
     void listen(Bell *bell) override { devices_->watch(bell); }
     void look() override;
     Step next(Reason &why) override;
-    Reason route(const Route &route) override;
+    Reason route(const std::string &device) override;
+    void devices(std::shared_ptr<const DeviceTable> table) override;
+    std::string device() override { return aim_; }
     OutputState state() override;
 
 private:
-    Reason barred() const;
+    Reason barred(const std::string &device) const;
     std::string wanted();
     Reason nowhere();
     Answer mix(const std::string &device);
@@ -67,9 +70,12 @@ private:
     const std::unique_ptr<Devices> devices_;
     const std::optional<Consent> consent_;
     const double loudest_, first_;
+    const bool mayAlone_;
 
     // The control thread's.
-    Route route_;
+    std::string chosen_;   // where the user wants the sound to go. Empty: wherever the system plays
+    std::string aim_;      // the device of the stream, or of the next one, as of the last look() or likely()
+    std::shared_ptr<const DeviceTable> table_ = std::make_shared<const DeviceTable>(); // what holds for each
     std::string used_;     // the device of the newest stream
     bool worn_ = false;    // and whether only its wearer hears it
     uint32_t seen_ = 0;    // Devices::changes() when everything was last as it should be

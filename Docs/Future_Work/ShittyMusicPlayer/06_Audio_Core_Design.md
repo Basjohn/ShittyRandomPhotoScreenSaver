@@ -51,6 +51,7 @@ Beside them only what the task needs:
 - [7. Commands and state](#7-commands-and-state)
   - [How Python is woken](#how-python-is-woken)
 - [8. Device changes](#8-device-changes)
+  - [What holds for each device](#what-holds-for-each-device)
 - [9. Failures](#9-failures)
 - [10. Versions](#10-versions)
 - [11. Both systems](#11-both-systems)
@@ -128,7 +129,7 @@ begins at [For the next builder](#14-for-the-next-builder).
 
 ```text
 file -> reader -> container -> codec -> deck -------> mixer ---------> take -> render thread -> output
-        256 KB    packets,     the       4 s in the   resample,        0.5 s   play/pause fade,  WASAPI, Pulse
+        64-256 KB packets,     the       4 s in the   resample,        0.5 s   play/pause fade,  WASAPI, Pulse
         pieces    delay,       file's    file's own   ReplayGain,      ahead   volume, dither    or memory
                   seek points  samples   format       join, voice,
                                                       equalizer,
@@ -245,8 +246,11 @@ packet takes long, `prepare(packet, block)` does it in small parts ([Monkey's Au
 - **WavPack's library counts damaged blocks itself,** and we take its count for damage. The first packet is unpacked
   once while the file is opened: the library starts with the first good block it meets, which may be two of six
   channels.
-- **Files are read by one reader of ours:** pieces of 256 KB, up to 32 MB of the packed file ahead. Most songs are read
-  once, in one go, and then play from memory, so a disk can sleep. The next track is opened 30 s before it is due.
+- **Files are read by one reader of ours:** pieces of 64 KB where somebody looks at a place and of up to 256 KB where he
+  reads on, up to 32 MB of the packed file ahead. **Every name opens** `[~]`, also one that is no proper text, is longer
+  than 260 letters or ends with a dot: Windows gets each in its long form (`io/file_name.cpp`), Linux gets the bytes as
+  they are. Most songs are read once, in one go, and then play from memory, so a disk can sleep. The next track is
+  opened 30 s before it is due.
 - **Reasons, not library errors:** not this format, not supported, damaged, cut short, cannot be read. Each with one
   plain sentence. No library's type, header or number leaves its folder; a test refuses their headers elsewhere.
 - **A track is a file and a range in it,** so an album in one file with a cue sheet is ordinary.
@@ -696,6 +700,13 @@ thread that calls it, without Python's lock, an engine or a device, and `stop()`
   What nobody has written is empty. ID3's numbers for genres become their words.
 - **Also told:** what title, artist, album, album artist and composer are sorted by, when the song came out first, and
   whether the album is a compilation: under the names MusicBrainz Picard writes, in each kind of tag.
+- **What hangs on a song beside its names** `[~]`: the loudness its tags tell, a rating, moods, whether there are
+  lyrics, and MusicBrainz' numbers for the recording, its place on the release, the release, all its editions and the
+  artists. The words of the lyrics are not handed on.
+- **A rating is one scale from 1 to 100,** 20 for a star. ID3 has one byte, and every star a stretch of it, as Windows
+  reads it: 1, 32, 96, 160 and 224 begin one. So the half stars of MusicBee and MediaMonkey (13, 54, 118, 186, 242)
+  count as the next whole one. `FMPS_RATING` is finer and comes before `RATING`, where up to 5 is stars and the rest is
+  taken as it is. Picard gives each star the same share, 51, and is known by the address it writes beside it.
 - **Several tags fill each other up,** note by note: first the format's own, then ID3, then an APE tag, then the chunks
   of a WAV or AIFF, and last the old ID3 of 30 letters.
 - **Letters.** A tag that names its coding is believed; one that calls itself UTF-8 and is not gets a mark for every
@@ -706,9 +717,19 @@ thread that calls it, without Python's lock, an engine or a device, and `stop()`
 - **It has limits:** 64 KB for a text, 100 texts of a kind, a megabyte in all.
 - **Damage:** what is whole in a damaged tag is told. A page of Ogg has a checksum: one wrong byte in it, and all its
   notes are gone.
-- **A file that stores its length nowhere is read through once,** as when it is played: a bare AAC stream, an MP3
-  without its encoder's notes. That takes as long as the disk takes for the file; all others need its beginning and its
-  end. A FLAC without its length says none.
+- **It reads little** `[~]`: a file's beginning and its end, mostly two to four pieces of 64 KB, and `read` says how
+  much it was. 200 made-up files of every format have a ceiling together (`tests/test_smp_probe.py`); the core before
+  (ABI 20) took twice as much.
+- **A file that stores its length nowhere gets an estimated one** `[~]`, and `estimated` says so: a bare AAC stream, an
+  MP3 without its encoder's notes. It goes by how long the frames in the first 64 KB are. At a constant rate that is
+  right to a frame or two; a song that begins softly looks longer than it is. One of less than 64 KB, or with something
+  else among its first frames, is read through. An MP3 that has one channel for longer than that and two later is called
+  one of one channel. **What is played or [measured](#measuring-a-song) is never estimated.** A FLAC without its length
+  says none.
+- **The sound seen from outside** `[~]`: `codec`, `format`, `frames` and `packed`, the bytes the sound takes. No other
+  tag changes any of them, not even an estimate, so a library knows a song again by them.
+- **`read_by`** is the way a file was looked at, as `measured_by` is for measuring: when it rises, a file has more to
+  say than was asked then.
 - **It does not tell that a file is cut short.** Only playing or [measuring](#measuring-a-song) it finds that.
 
 On every build on GitHub a judge writes the same notes with FFmpeg, and on Linux with the formats' own programs, and
@@ -1129,8 +1150,9 @@ the reel joins it. Built `[~]`.
 
 - **One queue of commands,** each a flat record of named plain values with a number that only rises. Inside the process
   it is a Python dict, over the pipe the host sends the same dict as JSON. There is no second way in.
-- **First commands:** track, next, play, pause, stop, seek, volume, mute, sound (the whole equalizer, the speakers,
-  ReplayGain and fade setup as one record), output, ring on or off, measured, close. `track` and `next` take what was
+- **First commands:** track, next, play, pause, stop, seek, volume, mute, sound (the whole equalizer, ReplayGain and
+  fade setup as one record), output (the device alone), devices ([what holds for each](#what-holds-for-each-device)),
+  ring on or off, measured, close. `volume` may name the device it is meant for. `track` and `next` take what was
   [measured](#measuring-a-song) of the song, `measured` says it later. `next` names the track it follows, and what
   followed that one before is forgotten; it is refused once that track is over. So one that comes too late changes
   nothing, and `track` with the number of a next one jumps to it with what is unpacked already. `seek` may name the
@@ -1140,7 +1162,8 @@ the reel joins it. Built `[~]`.
 - **One state record, whole and numbered; the newest wins.** It holds the current and next track, its codec and format,
   the place that is heard now, the clock record, the segments, volume and mute, whether the sound is the file's own, the
   output with asked and given format, whether its sound goes [past the PC's effects](#past-the-pcs-sound-effects) and
-  why not, the gaps of a [damaged file](#damage-inside-a-song), and the counters, those of the [limiter](#the-limiter)
+  why not, whether the device in use has a row of its own and what its correction is, why the system does not show our
+  name, the gaps of a [damaged file](#damage-inside-a-song), and the counters, those of the [limiter](#the-limiter)
   among them.
 - **What must not be lost is numbered inside it:** the last 64 results (a command done or refused, a track ended or
   failed), each with a reason. The host reads on from the number it saw last and notices if one is missing.
@@ -1207,7 +1230,33 @@ The user has one of two wishes: "follow the system" or "this device".
 - **Exclusive use is only ever the user's own choice.** It silences every other program, so it is never a default,
   never a fallback when shared use fails, and never carried over to another device. The state always says which is in
   use.
-- *Keeps open:* settings per device, "if exclusive is refused, use shared" as a choice the user makes beforehand.
+- *Keeps open:* "if exclusive is refused, use shared" as a choice the user makes beforehand.
+
+<a id="what-holds-for-each-device"></a>
+
+### What holds for each device
+
+Written `[~]` (`engine/device_table.h`, `device/device_output.cpp`): built on 2 January 2027 (ABI 21). The host
+sends the whole table with `devices`, and it takes the place of the one before.
+
+- **A row** has `device`, `volume` (0 to 1, and never left out), `raw`, `alone`, `speakers` and `later`. At most 64, one
+  for each device. `other` is the row of every device that has none. One thing wrong, and all of it is refused with its
+  reason.
+- **The volume stands before the first frame** on a device. A louder one is reached by 20 dB a second, a softer one at
+  once. A device in no row begins with the volume of `other` or with the one in use, whichever is lower. Muted stays
+  muted.
+- **Only what changes for the device in use is heard:** its volume, its speakers within 30 ms. `raw` and `alone` open it
+  anew. A row for another device interrupts nothing, and a table before the first press opens nothing.
+- **One device from the plan to the stream.** Which one it is and what it takes are said together (`Planned`). A stream
+  that opens on another than was planned is closed and planned anew.
+- **`later`,** -500 to 500 ms, moves the clock that state and ring go by, for a loudspeaker that is heard later than it
+  says. No sound moves.
+- **`alone` takes a leave** that the engine is made with (`Engine(alone=True)`). The music's process alone gives it
+  (`tests/test_smp_no_sound_here.py`).
+- **Who plays:** name, icon and group are given when the engine is made and told to the system for every stream. What
+  the system refuses is a word in the state (`naming`) and no fault.
+- **The memory output is one device,** called `memory`, and takes the table. So the host's side can be proven without a
+  real one.
 
 ## 9. Failures
 
@@ -1695,10 +1744,9 @@ limit is refused in a plain sentence, and what was set before stays.
 
 Built `[~]` (`native/audio/src/sound/staging.cpp`, `lows.cpp` for the bass and `surround.cpp`). The order is: joined
 songs, [the voice's lift](#voice-boost), equalizer, **ring**, speakers, Night Mode, limiter, take. The host sends the
-whole wish as one record in the `sound` command, `speakers`. It keeps one for each device, and the core only gets that
-of the device that is open. What is no number or beyond a limit is refused in a plain sentence, and what was set before
-stays. The state names the speakers that are used and says whether anything is done for them and how many dB of the
-level that takes.
+whole wish as one record, `speakers`, in [the device's row](#what-holds-for-each-device). What is no number or beyond a
+limit is refused in a plain sentence, and what was set before stays. The state names the speakers that are used and says
+whether anything is done for them and how many dB of the level that takes.
 
 - **Why behind the ring.** The same song has to give the same picture. Were the ring behind this stage, four speakers
   that repeat the front pair, a balance to the left or a quieter centre would each change every Visualizer.
@@ -1973,10 +2021,8 @@ the level cut. The future Settings slider controls power only while the switch i
   devices, and the same day on the operator's own [device](#the-operators-listening).
   - **Windows calls it a raw stream** (`AUDCLNT_STREAMOPTIONS_RAW`). The device stays shared and other programs sound as
     before. Off by default: who has an equalizer or a correction for headphones in Windows wants it heard.
-  - **It is a wish about the way to a device:** `raw` in the `output` command, beside the device and `alone`
-    (`Route::raw`, `Setup::raw`). So a host can keep one for each device. On a device that never played before, the
-    first sound comes before any host can answer; that waits for the same table as [each device's
-    volume](Settings.md#9-player-oriented-settings-preserve-srpss-dormancy-add-safe-live-policy).
+  - **It is a wish about the way to a device:** `raw` in [the device's row](#what-holds-for-each-device), beside `alone`
+    (`Setup::raw`). So it holds from the first sound on a device, also where the system has changed to it by itself.
   - **The state's `device` says it all:** in `all`, for each device, whether it offers this; in `raw`, whether the sound
     goes that way, and never only that it was asked for; in `effects`, one sentence why it cannot. All of it is known
     before the first press, so a switch is greyed with its reason from the start.
@@ -2105,7 +2151,8 @@ the stored loudness may change (chained Ogg has comments in every recording).
   piece can bring that about too; the trial in WSL says so.
 - **Compilers differ.** Windows' refuses a local or a parameter that hides a member, a member function or a global, has
   `near`, `far` and `small` as words of its own, and takes `std::vector<T> name(size_t(X));` for a function; Linux'
-  refuses a structure begun with fewer values than it has, so every new member gets a default.
+  refuses a structure begun with fewer values than it has, so every new member gets a default, and stands behind what
+  others fill in by its place.
 - **A file that begins or ends with an edge rings** when its rate is converted: up to 0.6 dB too loud for less than a
   tenth of a millisecond, which is right. Tests of loudness begin softly or at the output's own rate.
 - **A pause lets go of the device after three seconds,** not at once.

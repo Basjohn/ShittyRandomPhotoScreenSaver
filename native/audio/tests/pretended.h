@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <functional>
 #include <map>
 #include <optional>
@@ -54,6 +55,8 @@ class World {
 public:
     std::map<std::string, Unit> units; // by their identity. Between two ticks, once all is settled, the test may read and change them
     std::string standard;
+    std::string before; // that is still named for so many more questions, until somebody is told
+    int late = 0;
     bool real = false;
     bool off = false; // the system's sound service is not running: nobody tells of any device
 
@@ -101,23 +104,36 @@ std::vector<double> heardFrom(const Unit &unit);
 // An engine that plays on such devices.
 struct DevicePlayer : PlayerOf<srpss_audio::DeviceOutput> {
     explicit DevicePlayer(std::shared_ptr<World> all, std::optional<srpss_audio::Consent> consent = {})
-        : PlayerOf(pretended(all), std::move(consent)), world(std::move(all))
+        : PlayerOf(pretended(all), std::move(consent), 1.0, true), world(std::move(all))
     {
         settle(); // the engine asks its first questions by itself: the test changes the devices after them, not beneath them
     }
     // One that somebody listens to: it is they who press Play.
     DevicePlayer(std::shared_ptr<World> all, srpss_audio::Road road)
-        : PlayerOf(std::move(road.devices), std::nullopt, road.volume), world(std::move(all)), press(std::move(road.press))
+        : PlayerOf(std::move(road.devices), std::nullopt, road.volume, road.alone), world(std::move(all)), press(std::move(road.press))
     {
         settle();
     }
 
     std::shared_ptr<World> world;
     std::function<void()> press;
+    srpss_audio::DeviceTable table; // what to() has said of the devices
 
     void to(const std::string &device, bool alone = false, bool raw = false)
     {
-        engine.command({ ++number, Kind::Output, 0, 0, nullptr, 1.0, false, { device, alone, raw } });
+        srpss_audio::DeviceRow *row = &table.other;
+        if (!device.empty()) {
+            if (!table.find(device)) {
+                table.rows.push_back({});
+                table.rows.back().device = device;
+            }
+            row = &*std::find_if(table.rows.begin(), table.rows.end(), [&](const auto &one) { return one.device == device; });
+        }
+        if (row->alone != alone || row->raw != raw) {
+            row->alone = alone, row->raw = raw;
+            devices(table);
+        }
+        engine.command({ ++number, Kind::Output, 0, 0, nullptr, 1.0, false, device });
     }
     void settle()
     {

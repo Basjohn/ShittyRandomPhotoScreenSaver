@@ -51,6 +51,9 @@ struct Contents {
     uint64_t packed = 0; // bytes that the sound takes in the file
     Reason missing;      // what the file does not have or what of it is not played, told once all of the above was
     Loudness loudness {}; // by its tags
+    // Whoever opens the file is content with a length that is near enough, where the exact one takes reading it through. And
+    // whether `frames` is such a one: only what is asked so is answered so, for what is played has to be exact.
+    bool mayGuess = false, guessed = false;
     // Where in the file the song goes on with sound that needs another codec or another format: another rate, other channels,
     // another recording. `frames` ends there, and the rest is opened as a part of its own. 0: nowhere, as far as is known.
     uint64_t next = 0;

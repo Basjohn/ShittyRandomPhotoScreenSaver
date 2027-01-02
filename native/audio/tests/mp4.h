@@ -111,7 +111,7 @@ inline Bytes makeMovie(const Packed &packed, const Sound &sound, const Shape &sh
             values.bytes(box("data", Writer().be(1, 4).be(0, 4).text(value.substr(at, end - at)).data));
             at = end + 1;
         }
-        if (name[0] == '\xA9' || name == "aART" || name == "sonm" || (name.size() == 4 && name.compare(0, 2, "so") == 0))
+        if (name[0] == '\xA9' || name == "aART" || name == "sonm" || name == "rate" || (name.size() == 4 && name.compare(0, 2, "so") == 0))
             return box(name, values.data);
         return box("----", joined({ box("mean", Writer().be(0, 4).text("com.apple.iTunes").data), box("name", Writer().be(0, 4).text(name).data),
                                     values.data }));
