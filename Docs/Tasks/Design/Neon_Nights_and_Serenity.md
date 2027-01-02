@@ -162,6 +162,25 @@ the lead. Keep unrelated work moving during builds, captures and review. All pat
   cracks and runs, never mouldy; metal is whole and tarnished, never burnt. The rain is Preset 2's with its values
   (short strokes, none before the lens), and only its colour is this street's: the lamps'.
 
+  **Of the second stage** (operator, the same day, of both halves): "the right metal shutter is still awful, bent and
+  burnt, the neon light above it has bad geometry, distance geometry improved but still below par, left metal pipes
+  angled slightly wrong, lamp light still has incorrect geometry and light shape as well as no dripping but that might
+  be a motion thing. Floor is generally good but one of those mocks had worse reflections than the other." What the lead
+  finds in it, mock beside both halves
+  (`.artifacts/evidence/visualizers/concrete_rain/street/20270102_neon_lead_judgement/`):
+  - *Shutter:* the mock has more, narrower, flatter laths, dead straight, with torn short glints of full pink. Ours are
+    fat and round, under one clean pale pillar of light.
+  - *Tube:* a lit core inside a housing with two rims, and a large drum at its end. Ours is a bare stick.
+  - *Left pipes:* the mock's clamps run level, so the two pipes stand side by side across the view, not one behind the
+    other along the wall. Its bend is shorter, with a round shoulder.
+  - *Lamp:* its dome stays black and the light leaves only downwards, wider than the shade and soon gone. Ours spills
+    over the dome, and the lit rain below is one even cylinder that hides the drops at the rim: they are drawn, and
+    nobody sees them.
+  - *Floor:* reflections are straight columns of hard level glints, with cores nearly white. Ours snake and are soft
+    inside.
+  - *All upright things:* ours share one even, matte, bumpy surface; the mock's are black and wet, with runs, strings of
+    beads and glints. One wet material for all of them comes before any single part.
+
   Each part takes the other two presets' way first ([the list](#done-before)) and is then brought to the mock. A part is
   done when its 3x crop stands beside the mock's without an excuse, in all three rainfalls and both modest turns.
 
