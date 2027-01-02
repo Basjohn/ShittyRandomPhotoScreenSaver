@@ -153,7 +153,7 @@ def _laid(owner: QWidget, fill: QColor = QColor(40, 40, 40)) -> QImage:
     return image
 
 
-@pytest.mark.parametrize("mode", ("glass", "mica", "smoked", "acrylic"))
+@pytest.mark.parametrize("mode", tuple(RAISED))
 def test_two_buttons_show_two_parts_of_one_sheet_which_scrolls_with_them(qt_app, monkeypatch, mode):
     from PySide6.QtWidgets import QScrollArea
 

@@ -100,7 +100,8 @@ an ordinary style sheet is a `RaisedButton`; the test of every page's buttons fi
 **Candidate for comparison.** Keep a still material sheet per page. Mica uses overlapping mineral planes
 with light only along exposed facets. Acrylic has a fine satin grain and a broad cast. Smoked uses dark,
 layered absorption with a restrained rim. Share the direction of light and let the theme supply the hue.
-Glass and Frosted retain their established treatments. Decorative borders remain independent of the material.
+Glass and Frosted retain their established treatments. Anchor Frosted's fine grain to the same page
+origin as its broad shading so adjoining controls continue through a resize. Decorative borders remain independent of the material.
 A coloured fill of middling lightness, such as the chosen tab's, gets the material's body in its own
 colour over a slightly deeper ground (`coloured`, `deeper_under`): white light would take away the colour it is told by.
 Panels have that body under their fill at about half the strength (`lay_panel_relief`). The words stay at 4.4 to 1 at

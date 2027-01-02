@@ -202,7 +202,7 @@ def _light_to_shade(rect: QRectF, relief: Relief) -> QLinearGradient:
 
 
 def lay_relief(painter: QPainter, rect: QRectF, radius: float, relief: Relief, *, line: float, dots: float = 1.0,
-               pressed: bool = False) -> None:
+               pressed: bool = False, grain_origin: QPointF | None = None) -> None:
     """``relief`` over the rounded ``rect``; ``line``: how wide its lit edge is.
     ``dots``: device pixels to one of the painter's units, so that a grain is one device pixel. Pressed, the light comes
     from below, as from a surface pushed in."""
@@ -223,7 +223,10 @@ def lay_relief(painter: QPainter, rect: QRectF, radius: float, relief: Relief, *
         painter.fillPath(body, light)
     if relief.grain:
         grain = QBrush(_grain())
-        grain.setTransform(QTransform.fromScale(1 / dots, 1 / dots))
+        transform = QTransform.fromScale(1 / dots, 1 / dots)
+        if grain_origin is not None:
+            transform *= QTransform.fromTranslate(grain_origin.x(), grain_origin.y())
+        grain.setTransform(transform)
         painter.setOpacity(relief.grain)
         painter.fillPath(body, grain)
         painter.setOpacity(1.0)
@@ -356,7 +359,8 @@ def _cut_of_the_sheet(mode: str, fill: tuple[int, int, int, int], place: tuple[i
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     painter.fillPath(body, sheet)
     _lay_body(painter, body, raised, QColor(*fill), start, dots)
-    lay_relief(painter, where, radius, Relief(edge=raised.rim, grain=raised.grain), line=1.0, dots=dots)
+    lay_relief(painter, where, radius, Relief(edge=raised.rim, grain=raised.grain), line=1.0, dots=dots,
+               grain_origin=start)
     painter.end()
     return image
 
