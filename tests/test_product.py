@@ -51,6 +51,9 @@ def _started(monkeypatch, program: str, main_file: str | None) -> Product:
     (r"C:\renamed.exe", "main_dashboard", DASHBOARD),       # once the Dashboard's windows on the Screensaver's settings
     (r"F:\repo\main_player.py", r"F:\repo\main_player.py", PLAYER),
     (r"C:\Users\u\srpss_player_backup.scr", r"C:\dist\main.py", SCREENSAVER),    # a renamed saver is no player
+    (r"C:\Downloads\main_player.scr", r"C:\dist\main.py", SCREENSAVER),            # not by our own file's name either
+    (r"C:\Downloads\main_player.v2.scr", None, SCREENSAVER),
+    ("/home/u/main_player", "/srv/runtime/main.py", SCREENSAVER),
     (r"C:\smp\SRPSS_Dashboard.exe", r"C:\dist\main_dashboard.py", DASHBOARD),
     ("", "", SCREENSAVER),
 ])

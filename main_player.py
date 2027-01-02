@@ -26,18 +26,31 @@ def main() -> int:
     _start_logging()
     from core.logging.logger import flush_and_close_logging, get_logger
     from core.network.bounded_dns import close_network_admission
-    from core.settings.persistence import flush_and_close_settings_persistence
 
+    code = 1
     try:
         _run()
-        return 0
+        code = 0
     except Exception:
         get_logger(__name__).exception("[LIFECYCLE] The player could not start")
-        return 1
     finally:
         close_network_admission()
-        flush_and_close_settings_persistence(timeout=5.0)
+        if not _settings_are_saved():
+            code = 1
         flush_and_close_logging()
+    return code
+
+
+def _settings_are_saved() -> bool:
+    """Close the settings' writer. False, with an error in the log: what was changed last is not on the disk."""
+    from core.logging.logger import get_logger
+    from core.settings.persistence import flush_and_close_settings_persistence, terminal_settings_durability_state
+
+    metrics = flush_and_close_settings_persistence(timeout=5.0)
+    if terminal_settings_durability_state(metrics) != "failed":
+        return True
+    get_logger(__name__).error("[SETTINGS_PERSIST] The player's settings could not be saved: %r", metrics)
+    return False
 
 
 def _start_logging() -> None:

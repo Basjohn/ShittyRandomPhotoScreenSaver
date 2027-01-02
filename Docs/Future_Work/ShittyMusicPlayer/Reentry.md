@@ -259,8 +259,10 @@ explicitly, for a real consumer; loose process-global singletons that survive sh
   never writes the database; it reads the library through the media host, or read only by itself where a page gives a
   measured reason.
 - [ ] **Never two of them, guaranteed by the system and not by a look around (operator, 23 Dec: "only one native audio
-  core plays at once").** The music's process takes a lock of the user's session before it opens anything (a named mutex
-  on Windows, a locked file on Linux). The lock, the pipe, the record and the shared memory carry the realm of the data
+  core plays at once").** The music's process locks a file in the library's folder before it opens anything, on both
+  systems: one lock for each data folder, so also for one user with two Windows sessions, and the system lets it go when
+  the process dies. Where the lock is held in another session, the player says that it runs there, since its sound's
+  memory cannot be reached from here. The pipe, the record and the shared memory carry the realm of the data
   folder in their names, as the link between our apps does (`running_apps.shared_realm`): a test's player on a folder of
   its own must never find, steer or hear the user's (plan audit, 27 Dec). Test: two realms side by side see nothing of
   each other. A second one finds it taken and ends, and its app joins the first. The link between our apps

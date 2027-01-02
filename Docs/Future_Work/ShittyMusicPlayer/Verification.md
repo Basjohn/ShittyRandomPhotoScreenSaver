@@ -158,7 +158,7 @@ scope cannot release the other's hold. What comes back is a new session in both 
 | --- | --- | --- | --- |
 | Native real-time playback underruns or blocks on Python, decoder, render or GUI | medium | high | event-driven WASAPI engine; preallocated bounded PCM buffers; decode ahead on separate native workers; callback no GIL, allocation, I/O or blocking locks; underrun/latency counters and §13 soaks |
 | Native codec/DLL, license or packaging drift | medium | high | pin the decoders' sources with their hashes and read each licence on the build machine; decode fixture corpus; deterministic frozen-build dependency/payload checks; narrow replaceable decoder seam |
-| a second program writes the library's database | low | high | only the media host opens it for writing, behind the lock of the user's session; a test starts two hosts at once |
+| a second program writes the library's database | low | high | only the media host opens it for writing, behind the lock of the library's folder; a test starts two hosts at once |
 | playback dies with a window or with Settings teardown | low | high | the music is a process of its own; the client is leased and outlives a display generation (P2, step 5) |
 | The player's settings bloat Settings or copy the hidden-owner pattern | medium | medium | P1 registry; §14 pills; no hidden QWidgets |
 | artwork writes into the user's music folders | medium | high (user data) | [Save Artwork](Library.md#save-artwork): only by choice, never over a file, its source kept in the library |

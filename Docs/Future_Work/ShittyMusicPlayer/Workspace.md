@@ -268,7 +268,7 @@ or lacks safe headroom, **fail/skip visibly** rather than writing to SSD or real
       cache.
 - [ ] **One writer:** only the media host opens the database for writing, and the scanner runs there. Every window reads
       through the host. A program that opens the file itself, read only, needs a measured reason on this page; there is
-      none today. The lock of the user's session ([2A](Reentry.md#2a-one-player-per-user-session)) is taken before the
+      none today. The lock of the library's folder ([2A](Reentry.md#2a-one-player-per-user-session)) is taken before the
       database is opened, so a second host never opens it. Enable foreign keys on every connection; connections belong
       to worker threads of the host, with short commits, a finite busy timeout and bounded retries, for its own readers
       and its backup stand beside its writer. WAL or not is decided by measuring that one writer with its own readers. A

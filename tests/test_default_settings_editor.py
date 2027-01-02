@@ -657,6 +657,16 @@ def test_what_every_product_changes_of_normal_survives_a_save_an_import_and_an_e
         assert saved() == {**differences, made_up_product: {"timing": {"interval": 17}, "accessibility": {"dimming": {"opacity": 12}}}}
         editor._profile = made_up_product
         assert editor._is_changed(followed) and editor._origin_for(followed) == "Made Up override"
+        # A file changed from outside while this product has an edit of its own: both are kept.
+        editor._set_value(made_up_product, own, 18)
+        assert made_up_product in {edit[0] for edit in editor._pending_edits()}
+        _change_the_file(editor, THEIRS, 77)
+        assert saved() == {**differences, made_up_product: {"timing": {"interval": 18}, "accessibility": {"dimming": {"opacity": 12}}}}
+        assert _saved(editor, THEIRS) == 77
+        # And what may not be saved is refused for it as for the others.
+        editor._set_value(made_up_product, own, object())
+        with pytest.raises((TypeError, ValueError)):
+            editor._preflight_models()
     finally:
         editor.close()
 

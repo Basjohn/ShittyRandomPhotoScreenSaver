@@ -121,9 +121,11 @@ def _started_by(program: str, main_file: str) -> Product:
 
 
 def _names(product: Product, program: str, main_file: str) -> bool:
+    """A program counts as a main file only while it is one: anyone may call a built Screensaver ``main_player.scr``."""
+    main_files = (main_file, program) if program.endswith(".py") else (main_file,)
     return (Path(program).name in product.program_names
             or any(mark in program or mark in main_file for mark in product.program_marks)
-            or any(_stem(path) in product.main_files for path in (main_file, program)))
+            or any(_stem(path) in product.main_files for path in main_files))
 
 
 def _stem(path: str) -> str:

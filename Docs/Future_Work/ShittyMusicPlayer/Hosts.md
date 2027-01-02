@@ -262,7 +262,8 @@ How the switch goes:
       database or beat maps of their own). Library, playlists, artwork, measurements and beat maps stand once, in [one
       folder](Workspace.md#where-the-library-stands) of the shared data root. Only the music's process writes
       them, one for each user ([2A](Reentry.md#2a-one-player-per-user-session)), and every product asks it. A profile
-      separates settings and never these.
+      separates settings and never these. One function names that folder for every product and every version, and a
+      move of it is a migration under the lock of 2A: no version may look in one place and another elsewhere.
   - Resetting, importing or uninstalling one product leaves the library alone. Only the player's own "remove library"
     deletes it, after asking.
   - Sign-ins are no part of it. They stay where the Screensaver and the Dashboard share them today, each in an encrypted

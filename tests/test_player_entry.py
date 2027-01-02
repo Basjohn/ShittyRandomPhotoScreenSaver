@@ -81,6 +81,32 @@ def test_the_player_starts_on_its_own_settings_and_leaves_the_others_as_they_wer
     assert "The player runs as SMP" in log and "Application kernel ended" in log and "ERROR" not in log
 
 
+@pytest.mark.parametrize("fault", ("its kernel", "its settings' folder"))
+def test_a_start_that_fails_says_so_and_still_saves_and_closes(monkeypatch, tmp_path, fault):
+    """Whoever started it learns from the exit code; what was changed until then is written, or the log says it is not."""
+    from core.logging import logger
+    from core.settings import persistence
+
+    saved, said = [], []
+    monkeypatch.setattr(sys, "argv", ["main_player.py", gate.SMP_FLAG])
+    monkeypatch.setattr(main_player, "_start_logging", lambda: None)
+    monkeypatch.setattr("core.network.bounded_dns.close_network_admission", lambda: None)
+    monkeypatch.setattr("core.native_threads.configure_native_thread_pools", lambda: None)
+    monkeypatch.setattr(logger, "flush_and_close_logging", lambda: said.append("closed"))
+    metrics = {"last_submitted_revision": 3, "last_durable_revision": 3 if fault == "its kernel" else 2}
+    monkeypatch.setattr(persistence, "flush_and_close_settings_persistence", lambda **_kw: saved.append(1) or metrics)
+
+    def run():
+        if fault == "its kernel":
+            raise RuntimeError("no kernel")
+
+    monkeypatch.setattr(main_player, "_run", run)
+    assert main_player.main() == 1 and saved == [1] and said == ["closed"]
+    metrics["last_durable_revision"] = 3
+    monkeypatch.setattr(main_player, "_run", lambda: None)
+    assert main_player.main() == 0 and saved == [1, 1]
+
+
 def test_a_worker_of_the_player_loads_nothing_for_its_main_file(tmp_path):
     """multiprocessing runs the parent's main module first, in every worker."""
     _code, loaded = _start(tmp_path, "__mp_main__")
