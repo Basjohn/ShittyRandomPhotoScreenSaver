@@ -561,7 +561,7 @@ class _VisualizerOwner:
 
     def __init__(self) -> None:
         self.controller = SimpleNamespace(mode_id="extruded_bubble", engine=SimpleNamespace(get_activation_id=lambda: 1))
-        self.is_retired = False
+        self.is_retired, self.is_settled = False, True
         self.expanded_display = False
         self.fading = False
         self.fade_half_s = 0.25
@@ -1273,6 +1273,8 @@ class _Visualizer:
     """The Visualizer owner surface Fullscreen Edit reads and calls: the controller's mode, policy, committed world and
     orientation map, the ordinary card's record and the live promotion (recorded). The production owner's side of
     the same calls is proven by ``test_the_production_owner_draws_promotes_and_restores_a_turn_while_expanded``."""
+
+    is_settled = True                 # no change of mode is under way
 
     def __init__(self, mode: str, ordinary, rotations: dict | None = None) -> None:
         from core.settings.visualizer_mode_registry import get_visualizer_presentation_policy

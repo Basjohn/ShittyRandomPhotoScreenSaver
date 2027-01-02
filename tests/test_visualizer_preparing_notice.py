@@ -61,7 +61,7 @@ def card():
     owner._retired, owner._sync = False, SimpleNamespace(sync_latest=lambda: True)
     owner._transition_clock = lambda: clock.now
     owner._controller = SimpleNamespace(mode_id="extruded_bubble", render_identity=object())
-    owner._mode_transition_phase = "idle"
+    owner.mode_change.phase = "idle"
     owner._host, owner._render_identity = host, _Identity("extruded_bubble", 1)
 
     def present(seconds: float) -> list:
@@ -137,8 +137,7 @@ def test_a_park_takes_the_line_away_with_the_presentations_that_would_end_it(car
     owner._controller = SimpleNamespace(
         mode_id="extruded_bubble", engine=None, logical_mailbox=SimpleNamespace(clear=lambda: None, last_taken=None))
     owner._started, owner._engine_acquired = True, False
-    for name in ("_say_whether_it_runs", "_abandon_worker_commit", "_hold_for_recovery",
-                 "_begin_worker_recovery"):
+    for name in ("_say_whether_it_runs", "_hold_for_recovery", "_begin_worker_recovery"):
         monkeypatch.setattr(type(owner), name, lambda *_a, **_k: None)
     monkeypatch.setattr(visualizer_park, "park_logical_side", lambda *_a, **_k: False)
     card.host.said.clear()

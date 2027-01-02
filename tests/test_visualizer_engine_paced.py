@@ -325,7 +325,7 @@ class _RuntimeLog:
 def test_a_step_that_raises_once_is_logged_and_the_next_step_publishes_in_process_and_in_the_session(
         qt_app, pcm, monkeypatch):
     # A6-M3 (decided by the lead): a step failure behaves as in process. The owner's cadence
-    # (``_start_logical_runtime``: ``start_logical_cadence`` with the default step) and the worker session's cadence
+    # (``start_logical_runtime``: ``start_logical_cadence`` with the default step) and the worker session's cadence
     # (its paced step) both leave the failure to ``VisualizerLogicalRuntime``: logged once, counted, and the next
     # step retries and publishes.
     import threading
@@ -352,7 +352,7 @@ def test_a_step_that_raises_once_is_logged_and_the_next_step_publishes_in_proces
     owner = bare_visualizer_owner()
     owner._controller = controller
     # The bare owner has no scene: the drawn route's record is the code-owned offline card, which
-    # ``_start_logical_runtime`` turns into the Spectrum motion span the display filter needs.
+    # ``start_logical_runtime`` turns into the Spectrum motion span the display filter needs.
     from widgets.spotify_visualizer.feature_replay import offline_canonical_presentation
     owner.full_display.resolve_motion = offline_canonical_presentation
     reached, revisions = threading.Event(), []
@@ -365,7 +365,7 @@ def test_a_step_that_raises_once_is_logged_and_the_next_step_publishes_in_proces
                 reached.set()
 
     controller.logical_mailbox.set_wake_callback(on_wake)
-    owner._start_logical_runtime()
+    owner.start_logical_runtime()
     try:
         assert reached.wait(5.0)
     finally:

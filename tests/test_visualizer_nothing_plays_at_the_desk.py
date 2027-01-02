@@ -214,7 +214,7 @@ def test_a_save_on_a_waking_card_is_done_at_once_and_nothing_can_take_it_back(de
     item.set_geometry(item.current_global_rect.translated(25, 15))
     at.edit.session.notify_item_changed(item)
     moved = item.current_global_rect
-    at.until(lambda: at.owner._mode_transition_phase == stage)
+    at.until(lambda: at.owner.mode_change.phase == stage)
     assert at.owner.returning
     at.manager.layout_slots.previews = SimpleNamespace(loaded=lambda *_args: None)
     assert at.manager.layout_edit.save() if through == "edit" else at.manager.layout_slots.save("1")

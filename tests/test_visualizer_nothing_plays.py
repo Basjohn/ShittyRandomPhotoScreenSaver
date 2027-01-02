@@ -30,7 +30,7 @@ def _short_hold(monkeypatch):
     monkeypatch.setattr(visualizer_park, "NOTHING_PLAYS_HOLD_MS", HOLD_MS)
     # These rigs' windows are never shown, so nothing is drawn and the frame a parked card is owed is always given up
     # for at the owner's bound (the pause renewal's test holds that bound): short here, or each one waits 1.5 s.
-    monkeypatch.setattr(owner_module, "_PREPARED_REVEAL_DEADLINE_S", 0.1)
+    monkeypatch.setattr(owner_module.visualizer_mode_change, "PREPARED_REVEAL_DEADLINE_S", 0.1)
 
 
 @pytest.fixture
@@ -60,8 +60,8 @@ def rigs(pcm):  # noqa: F811
 
 def _shown(rig, owner) -> None:
     """Pump until the card is fully shown at rest."""
-    _pump(rig, 15.0, until=lambda: not owner._owes_paused_frame() and owner._mode_transition_phase == "idle")
-    assert not owner._owes_paused_frame() and owner._mode_transition_phase == "idle"
+    _pump(rig, 15.0, until=lambda: not owner._owes_paused_frame() and owner.mode_change.phase == "idle")
+    assert not owner._owes_paused_frame() and owner.mode_change.phase == "idle"
 
 
 def _count_deadlines(monkeypatch, owner) -> list:
@@ -90,13 +90,13 @@ def _fall_silent(rig, owner) -> None:
 
 def _record_phases(rig, owner) -> list:
     """The owner's phases in order, each once, from now on, as its presentations pass through them."""
-    phases = [owner._mode_transition_phase]
+    phases = [owner.mode_change.phase]
     sync = owner._sync_present_transaction
 
     def recording():
         done = sync()
-        if owner._mode_transition_phase != phases[-1]:
-            phases.append(owner._mode_transition_phase)
+        if owner.mode_change.phase != phases[-1]:
+            phases.append(owner.mode_change.phase)
         return done
 
     owner._sync_present_transaction = recording
@@ -124,7 +124,7 @@ def test_the_return_renews_once_and_only_vulkan_blends_without_replaying_the_old
         _pump(rig, 0.3)
         assert len(rig.published) == frozen                       # frozen: nothing more is presented
         fades = _record_fades(rig, owner)
-        phases[:] = [owner._mode_transition_phase]
+        phases[:] = [owner.mode_change.phase]
         if silence:
             owner.set_playing(True)                               # at once, no hold on the way back
         else:
@@ -231,7 +231,7 @@ def _request(rig, owner, kind: str, target: str, done: list) -> bool:
     from tools.visualizer_replay import owner_worker_gate as gate
 
     inputs = gate.activation_inputs(rig.widgets, target)
-    return (owner.request_mode_change if kind == "mode" else owner.request_preset_change)(
+    return (owner.mode_change.request_mode if kind == "mode" else owner.mode_change.request_preset)(
         target, **inputs, on_complete=done.append)
 
 
@@ -307,7 +307,7 @@ def test_a_request_while_it_stands_still_is_shown_with_one_fade_then_it_stands_s
     assert _one_fade_out_and_one_in(values), values
     _stands_still(rig, owner)
     assert owner.controller.mode_id == target and owner._worker_recovery["held"].state.mode_id == target
-    assert owner._pending_mode_activation is None
+    assert not owner.mode_change.is_requested
 
 
 @pytest.mark.qt
@@ -319,7 +319,7 @@ def test_a_request_in_the_middle_of_its_own_fade_is_never_cut_short_by_the_silen
     _pump(rig, 0.05)
     owner._drop_silence_deadline()
     owner._on_silence()                                                   # falls due while the old mode fades out
-    assert owner._mode_transition_phase == "fading_out" and owner.park_state is ParkState.FRAME_OWED
+    assert owner.mode_change.phase == "fading_out" and owner.park_state is ParkState.FRAME_OWED
     _stands_still(rig, owner)
     assert done == ["oscilloscope"] and owner._worker_recovery["held"].state.mode_id == "oscilloscope"
 
@@ -332,8 +332,8 @@ def test_a_song_starting_in_the_middle_of_a_request_wins(qt_app, rigs, phase):
     done: list = []
     assert _request(rig, owner, "mode", "oscilloscope", done)
     if phase != "asked":
-        _pump(rig, 10.0, until=lambda: owner._mode_transition_phase == phase and not owner.renewal_waits())
-        assert owner._mode_transition_phase == phase
+        _pump(rig, 10.0, until=lambda: owner.mode_change.phase == phase and not owner.renewal_waits())
+        assert owner.mode_change.phase == phase
     opened = _sent(stand_in, "VIS_CONFIGURE")
     owner.set_playing(True)
     _pump(rig, 15.0, until=lambda: bool(done))
@@ -349,7 +349,7 @@ def test_a_move_to_fullscreen_while_it_stands_still_goes_with_the_one_fade(qt_ap
     _stand_in, rig, owner = rigs()
     _fall_silent(rig, owner)
     drawn, done = _record_drawn(owner), []
-    assert owner.full_display.set_expanded_display(True, animate=True, on_complete=lambda: done.append(owner._mode_transition_phase))
+    assert owner.full_display.set_expanded_display(True, animate=True, on_complete=lambda: done.append(owner.mode_change.phase))
     _pump(rig, 15.0, until=lambda: bool(done))
     values = [value for value, _wide in drawn]
     assert done == ["idle"] and owner.full_display.expanded_display, values
@@ -367,7 +367,7 @@ def test_a_touch_wakes_it_the_hold_runs_from_the_last_one_and_a_held_one_keeps_i
     owner.stir()
     assert owner.is_unparked and owner.returning
     woken: list = []
-    assert owner.when_awake(lambda: woken.append(owner._mode_transition_phase))
+    assert owner.when_awake(lambda: woken.append(owner.mode_change.phase))
     for _touch in range(50):                                              # a drag: no timer of its own per step
         owner.stir()
     assert len(armed) == 1
@@ -514,9 +514,9 @@ def test_a_stalled_renewal_waits_for_the_draw_and_never_cuts(qt_app, rigs, monke
     monkeypatch.setattr(item, "renderer_prepared", lambda *args: sum(not frame[0] for frame in frames) >= 2)
 
     def record():
-        phase, count = owner._mode_transition_phase, len(rig.published)
+        phase, count = owner.mode_change.phase, len(rig.published)
         published = sync()
-        next_phase = owner._mode_transition_phase
+        next_phase = owner.mode_change.phase
         new_frame = len(rig.published) != count
         if new_frame:
             presentation = owner.host.visualizer_item.presentation

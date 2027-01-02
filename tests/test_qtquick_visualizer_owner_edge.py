@@ -174,7 +174,7 @@ def test_edge_constructs_configures_binds_starts_and_retires(qt_app, monkeypatch
         assert owner.controller.logical_runtime is None
         assert engine.release_count == 1
         assert owner._sync is None
-        assert owner._pending_mode_activation is None
+        assert not owner.mode_change.is_requested
         assert owner.place._stored_place is None
         assert owner.host is None
         assert owner.render_identity is None
@@ -396,7 +396,7 @@ def test_display_transfer_moves_publication_edge_without_recreating_controller()
     assert target_views == [{"override_sink": controller.set_custom_viewport_override,
                              "framed_view_sink": controller.set_framed_view,
                              "motion_span_sink": controller.set_display_motion_span_px,
-                             "environment_listener": owner._refresh_backdrop,
+                             "environment_listener": owner.refresh_backdrop,
                              "place_listener": owner._follow_place}]
 
     assert owner.retire() is True
@@ -416,7 +416,7 @@ def test_fresh_visualizer_sync_requires_a_retained_item_update_request() -> None
         RuntimeError,
         match="fresh visualizer publication has no retained presentation item",
     ):
-        owner._request_retained_present()
+        owner.request_present()
 
 
 def test_visualizer_presentation_is_not_owned_by_the_continuous_frame_pacer() -> None:

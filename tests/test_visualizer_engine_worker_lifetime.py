@@ -754,7 +754,7 @@ def test_the_first_configure_deadline_is_inert_on_a_half_retired_owner(qt_app, p
     from widgets.spotify_visualizer import engine_worker_link
     from widgets.spotify_visualizer import quick_display_visualizer_owner as owner_module
 
-    monkeypatch.setattr(owner_module, "_ACTIVATION_TRANSACTION_DEADLINE_MS", 300)
+    monkeypatch.setattr(owner_module.visualizer_mode_change, "ACTIVATION_DEADLINE_MS", 300)
     monkeypatch.setattr(gate.OwnerRig, "settle", lambda self: None)
     stand_in = _HungSupervisor()
     rig = gate.OwnerRig("spectrum", worker=True, supervisor=stand_in, cadence="thread")
@@ -799,7 +799,7 @@ def test_a_retire_whose_logical_join_fails_still_stops_the_session_and_releases_
     from widgets.spotify_visualizer import engine_worker_lifetime as lifetime
     from widgets.spotify_visualizer import quick_display_visualizer_owner as owner_module
 
-    monkeypatch.setattr(owner_module, "_ACTIVATION_TRANSACTION_DEADLINE_MS", 60_000)   # never fires in this test
+    monkeypatch.setattr(owner_module.visualizer_mode_change, "ACTIVATION_DEADLINE_MS", 60_000)   # never fires in this test
     monkeypatch.setattr(gate.OwnerRig, "settle", lambda self: None)
     stand_in = _HungSupervisor()
     rig = gate.OwnerRig("spectrum", worker=True, supervisor=stand_in, cadence="thread")

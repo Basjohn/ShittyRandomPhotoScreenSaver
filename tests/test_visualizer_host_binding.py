@@ -76,6 +76,7 @@ def _owner_class(constructed: list):
             self.is_retired = False
             self.retire_calls = 0
             self.place = _Place(self)
+            self.mode_change = SimpleNamespace(phase="idle")
             constructed.append(self)
 
         def when_first_shown(self, call) -> None:

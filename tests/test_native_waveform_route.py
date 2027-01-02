@@ -472,10 +472,10 @@ def test_the_owner_releases_its_preparation_once_its_transition_settles(monkeypa
     owner = bare_visualizer_owner()
     owner._retired, owner._worker, owner._worker_identity = False, None, None
     owner._sync = SimpleNamespace(sync_latest=lambda: True)
-    owner._preparation_held = True
-    owner._mode_transition_phase = "idle"
+    owner.mode_change._prepared = True
+    owner.mode_change.phase = "idle"
     assert owner._sync_present_transaction() is True
-    assert released == [True] and owner._preparation_held is False
+    assert released == [True] and owner.mode_change._prepared is False
     assert owner._sync_present_transaction() is True and released == [True]
 
 
@@ -763,8 +763,8 @@ def test_the_owners_first_mode_reservation_is_released_when_it_settles_or_the_di
         made._retired, made._worker, made._worker_identity = False, None, None
         made._started = True
         made._sync = SimpleNamespace(sync_latest=lambda: True)
-        made._preparation_held, made._first_preparation_held = False, True
-        made._mode_transition_phase = "idle"
+        made._first_preparation_held = True
+        made.mode_change.phase = "idle"
         made._controller = SimpleNamespace(mode_id=mode_id)
         return made
 
@@ -788,7 +788,6 @@ def test_the_owners_first_mode_reservation_is_released_when_it_settles_or_the_di
     assert not parked._first_preparation_held and not waveform_prefetch.pending()
     waveform_prefetch.reserve()
     retiring = owner("waveform_ribbon")
-    retiring._preparation_held = False
     with contextlib.suppress(AttributeError):                    # retire's first act is the release; the rest is unstubbed
         retiring.retire()
     assert not retiring._first_preparation_held and not waveform_prefetch.pending()

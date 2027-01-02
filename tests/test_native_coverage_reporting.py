@@ -139,6 +139,7 @@ def test_each_runner_path_reports_actual_skips_without_collection_double_countin
     (test_package / "_native_coverage.py").write_bytes(Path(coverage.__file__).read_bytes())
     (test_package / "_test_timings.py").write_bytes(Path(_test_timings.__file__).read_bytes())
     monkeypatch.setattr(runner, "TESTS_DIR", test_package)
+    monkeypatch.setattr(sys, "path", list(sys.path))      # the runner puts its checkout there, and this one has a ``tests`` too
     runner.LOG_DIR.mkdir()
     target = tmp_path / "test_counts.py"
     target.write_text('''

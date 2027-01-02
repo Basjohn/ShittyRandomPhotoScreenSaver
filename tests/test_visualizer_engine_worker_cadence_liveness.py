@@ -236,7 +236,7 @@ def test_a_blocked_cadence_thread_is_seen_at_the_workers_heartbeat_and_the_owner
             return
         assert "no step" in session.failed
         _pump(rig, 30.0, until=lambda: owner._worker is not first and owner._worker is not None
-              and owner._worker.configured and owner._mode_transition_phase == "idle")
+              and owner._worker.configured and owner.mode_change.phase == "idle")
         assert owner._worker is not None and owner._worker is not first
         assert not engine_worker_link.worker_disabled_for_run()
         presented = len(rig.published)

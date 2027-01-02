@@ -730,7 +730,7 @@ def route_trace(route, owner) -> dict:
             "timestamp": None if logical is None else float(getattr(logical, "logical_timestamp", 0.0) or 0.0),
             "draws": None if status is None else int(status.draws),
             "activation": None if identity is None else int(getattr(identity, "activation_id", -1)),
-            "worker_identity": getattr(owner, "_worker_identity", None) if owner is not None else None,
+            "worker_identity": owner._worker_identity if owner is not None else None,
             "published": int(getattr(route, "published", 0) or 0),
             "warm": None if status is None else {
                 key: getattr(status, key) for key in (

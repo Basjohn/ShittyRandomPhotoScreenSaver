@@ -132,7 +132,7 @@ def test_owner_scene_fade_eases_from_zero_on_activation():
     from tests._display_manager_doubles import bare_visualizer_owner
 
     owner = bare_visualizer_owner()
-    owner._mode_transition_fade = 1.0
+    owner.mode_change.fade = 1.0
     owner._activation_fade_started_at = None
     owner._transition_clock = lambda: clock["now"]
 

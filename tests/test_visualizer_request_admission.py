@@ -31,7 +31,9 @@ class _Owner:
         self.is_retired = False
         self.request_calls: list[tuple[str, dict]] = []
 
-    def request_mode_change(self, target, **kwargs):  # noqa: D401 - test double
+    mode_change = property(lambda self: self)
+
+    def request_mode(self, target, **kwargs):  # noqa: D401 - test double
         self.request_calls.append((target, kwargs))
         return True
 

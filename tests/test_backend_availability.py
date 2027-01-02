@@ -128,25 +128,20 @@ def test_the_cycle_never_reaches_a_mode_without_a_renderer(monkeypatch, run_on):
 
 
 def test_an_activation_request_for_a_mode_without_a_renderer_is_refused(on_vulkan, monkeypatch):
-    from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
+    from tests._display_manager_doubles import bare_visualizer_owner
 
     current, target = _enabled()[0], _enabled()[-1]
-    owner = SimpleNamespace(
-        _retired=False, _started=True, _controller=SimpleNamespace(mode_id=current), _mode_transition_phase="idle",
-        _pending_mode_activation=None, _mode_transition_fade=1.0, now=lambda: 0.0,
-        _transition_request_serial=0, _transition_recovery_issued=False, _arm_transition_deadline=lambda: None,
-        _prepare_requested_mode=lambda _target, _current: None,
-    )
+    owner = bare_visualizer_owner(SimpleNamespace(mode_id=current, thread_manager=None), _started=True)
 
     def request() -> bool:
-        return QuickDisplayVisualizerOwner._request_visualizer_activation(
-            owner, kind="mode", target_mode=target, settings_model=None, resolved_activation=None,
+        return owner.mode_change.request_mode(
+            target, settings_model=None, resolved_activation=None,
             technical_cache={}, logical_kwargs={}, presentation_kwargs={}, on_complete=None)
 
     _ported_modes(monkeypatch, {current})
-    assert request() is False and owner._pending_mode_activation is None
+    assert request() is False and not owner.mode_change.is_requested
     _ported_modes(monkeypatch, {current, target})                                            # control: once ported
-    assert request() is True and owner._pending_mode_activation["mode"] == target
+    assert request() is True and owner.mode_change._request.target == target
 
 
 def test_a_studio_is_offered_only_where_its_mode_has_a_renderer_and_its_preview_draws(monkeypatch):
