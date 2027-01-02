@@ -72,12 +72,10 @@ def test_visualizer_custom_transfer_retargets_same_owner_publication(qt_app) -> 
         owner.place.apply_presentation(first)
         admission = object()
         middle_admission = object()
-        source.scene_controller.set_visualizer_double_click_admission(admission)
-        source.scene_controller.set_visualizer_middle_click_admission(
-            middle_admission
-        )
+        source.admit_visualizer_input(double_click=admission, middle_click=middle_admission,
+                                      volume_wheel=lambda _step: True)
 
-        source.scene_controller.transfer_visualizer_to(target.scene_controller)
+        source.scene_controller.visualizer_surface.hand_to(target.scene_controller.visualizer_surface)
         assert owner.set_host(target) is True
         assert owner.host is target
         second = resolve_visualizer_presentation(
@@ -89,12 +87,12 @@ def test_visualizer_custom_transfer_retargets_same_owner_publication(qt_app) -> 
         )
         owner.place.apply_presentation(second)
 
-        assert source.scene_controller._visualizer_item.render_identity is None
-        assert target.scene_controller.visualizer_item is not None
-        assert target.scene_controller.visualizer_item.presentation is second
-        assert target.scene_controller._visualizer_double_click_admission is admission
+        assert source.scene_controller.visualizer_surface.item.render_identity is None
+        assert target.scene_controller.visualizer_surface.item is not None
+        assert target.scene_controller.visualizer_surface.item.presentation is second
+        assert target.scene_controller.visualizer_surface._double_click is admission
         assert (
-            target.scene_controller._visualizer_middle_click_admission
+            target.scene_controller.visualizer_surface._middle_click
             is middle_admission
         )
         assert owner.controller.committed_viewport_extent == (630.0, 280.0)
@@ -108,7 +106,7 @@ def test_visualizer_custom_transfer_retargets_same_owner_publication(qt_app) -> 
         probes = []
         for index, runtime in enumerate((source, target)):
             scene = runtime.scene_controller
-            protected.extend([scene._scene_root, scene._visualizer_loader,
+            protected.extend([scene._scene_root, scene.visualizer_surface.shell.parentItem(),
                               scene.custom_layout_overlay.item])
             probe = scene.ordinary_widget_host.create_widget(model_identity="weather",
                 geometry=OverlayWidgetGeometry(10., 10., 100., 100.))
@@ -118,9 +116,9 @@ def test_visualizer_custom_transfer_retargets_same_owner_publication(qt_app) -> 
             scene.bind_custom_layout_session(session, display_identity=str(index))
             probes.append(probe)
         current = target
-        shells = [runtime.scene_controller._visualizer_item for runtime in (source, target)]
+        shells = [runtime.scene_controller.visualizer_surface.item for runtime in (source, target)]
         for destination in (source, target, source, target):
-            current.scene_controller.transfer_visualizer_to(destination.scene_controller)
+            current.scene_controller.visualizer_surface.hand_to(destination.scene_controller.visualizer_surface)
             assert owner.set_host(destination)
             owner.place.apply_presentation(second)
             assert all(isValid(obj) for obj in protected), "transfer"
@@ -132,7 +130,7 @@ def test_visualizer_custom_transfer_retargets_same_owner_publication(qt_app) -> 
             assert all(isValid(obj) for obj in protected), "QML GC"
             gc.collect()
             assert all(isValid(obj) for obj in protected)
-            assert [runtime.scene_controller._visualizer_item for runtime in (source, target)] == shells
+            assert [runtime.scene_controller.visualizer_surface.item for runtime in (source, target)] == shells
             current.scene_controller.set_custom_layout_guides()
             destination.scene_controller.set_custom_layout_guides()
             for runtime, probe in zip((source, target), probes):

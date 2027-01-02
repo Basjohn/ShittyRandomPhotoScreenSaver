@@ -206,7 +206,7 @@ def test_visualizer_card_refresh_keeps_controller_engine_and_custom_rectangle(qt
         set_active_widget_theme(_light_theme())
         expected = resolve_visualizer_card_shadow_kwargs(widgets, _shadows(3))
         assert owner.place.apply_card_chrome(expected)
-        actual = unit.runtime.scene_controller.visualizer_item.presentation
+        actual = unit.runtime.scene_controller.visualizer_surface.item.presentation
         assert actual.outer_rect == initial.outer_rect
         assert actual.viewport_extent == initial.viewport_extent
         assert actual.shell_style["background_color"] == expected["background_color"]

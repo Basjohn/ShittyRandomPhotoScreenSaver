@@ -60,7 +60,7 @@ def test_no_mode_or_native_card_owner_owns_a_fade_clock(mode_id):
 
 def test_scene_root_opacity_derives_from_scene_fade_without_owning_startup_gate():
     source = (
-        ROOT / "rendering" / "quick" / "scene_controller.py"
+        ROOT / "rendering" / "quick" / "visualizer" / "surface.py"
     ).read_text(encoding="utf-8")
     qml = (
         ROOT / "rendering" / "quick" / "qml" / "VisualizerPresentation.qml"
@@ -73,7 +73,10 @@ def test_scene_root_opacity_derives_from_scene_fade_without_owning_startup_gate(
     assert "readonly property real sceneOpacity: authoredSceneOpacity * startupRevealOpacity" in qml
     assert qml.count("opacity: visualizerPresentationRoot.sceneOpacity") == 2
     assert "\n    opacity:" not in qml, "the presentation root must not fade its content host"
-    assert "QVariantAnimation" not in qml
+    # What a display lays over the card fades with the layer it stands in, and has no fade of the scene of its own.
+    controls = (ROOT / "rendering" / "quick" / "qml" / "VisualizerCardControls.qml").read_text(encoding="utf-8")
+    assert "sceneOpacity" not in controls and "\n    opacity:" not in controls
+    assert "QVariantAnimation" not in qml + controls
 
 
 def test_no_quick_visualizer_render_module_owns_a_second_fade_clock():

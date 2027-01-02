@@ -39,6 +39,7 @@ if TYPE_CHECKING:
     from widgets.spotify_visualizer.render_state import ResolvedVisualizerPresentation, VisualizerRenderSnapshot
 
     from .visualizer.item import VisualizerRenderItem
+    from .visualizer.surface import VisualizerSurface
 
 
 class QuickDisplayRuntime(QObject):
@@ -484,6 +485,12 @@ class QuickDisplayRuntime(QObject):
 
     # ------------------------------------------------------------------ this display as a ``VisualizerHost``
     # (``widgets.spotify_visualizer.visualizer_host``; a QObject cannot inherit a Protocol, so a test compares the two.)
+    # What is the same wherever a Visualizer stands is its surface's. Who begins or shows asks for it by
+    # ``scene_controller``, which raises once the scene is gone; who asks or ends finds None and is answered here.
+
+    @property
+    def _visualizer_surface(self) -> VisualizerSurface | None:
+        return None if self._scene is None else self._scene.visualizer_surface
 
     @property
     def visualizer_screen(self) -> QScreen | None:
@@ -506,7 +513,7 @@ class QuickDisplayRuntime(QObject):
 
     @property
     def visualizer_item(self) -> VisualizerRenderItem:
-        return self.scene_controller.visualizer_item
+        return self.scene_controller.visualizer_surface.item
 
     @property
     def visualizer_environment(self) -> tuple[PresentationImage | None, float | None]:
@@ -516,75 +523,78 @@ class QuickDisplayRuntime(QObject):
         return incoming if incoming is not None else (scene.presentation_image, None)
 
     def apply_visualizer_presentation(self, presentation: ResolvedVisualizerPresentation) -> None:
-        self.scene_controller.apply_visualizer_presentation(presentation, active=True)
+        self.scene_controller.visualizer_surface.apply_presentation(presentation)
 
     def request_visualizer_present(self) -> bool:
-        return self.scene_controller.request_visualizer_present()
+        return self.scene_controller.visualizer_surface.request_present()
 
     def drop_visualizer_retained_frame(self) -> None:
-        self.scene_controller.drop_visualizer_retained_frame()
+        self.scene_controller.visualizer_surface.drop_retained_frame()
 
     def resolve_visualizer_framed_view(self, presentation: ResolvedVisualizerPresentation) -> None:
-        self.scene_controller.resolve_visualizer_framed_view(presentation)
+        self.scene_controller.visualizer_surface.resolve_framed_view(presentation)
 
     def begin_visualizer_prewarm(self, identity: VisualizerRenderIdentity,
                                  presentation: ResolvedVisualizerPresentation) -> bool:
-        scene = self._scene
-        return scene is not None and scene.begin_visualizer_prewarm(identity, presentation)
+        surface = self._visualizer_surface
+        return surface is not None and surface.begin_prewarm(identity, presentation)
 
     def feed_visualizer_prewarm(self, snapshot: VisualizerRenderSnapshot | None) -> None:
-        if self._scene is not None:
-            self._scene.feed_visualizer_prewarm(snapshot)
+        surface = self._visualizer_surface
+        if surface is not None:
+            surface.feed_prewarm(snapshot)
 
     def visualizer_prewarm_prepared(self, identity: VisualizerRenderIdentity) -> bool:
-        scene = self._scene
-        return scene is not None and scene.visualizer_prewarm_prepared(identity)
+        surface = self._visualizer_surface
+        return surface is not None and surface.prewarm_prepared(identity)
 
     def end_visualizer_prewarm(self) -> None:
-        if self._scene is not None:
-            self._scene.end_visualizer_prewarm()
+        surface = self._visualizer_surface
+        if surface is not None:
+            surface.end_prewarm()
 
     def capture_visualizer_history(self) -> bool:
-        scene = self._scene
-        return scene is not None and scene.capture_visualizer_history()
+        surface = self._visualizer_surface
+        return surface is not None and surface.capture_history()
 
     def visualizer_history_captured(self) -> bool:
-        scene = self._scene
-        return scene is None or scene.visualizer_history_captured()
+        surface = self._visualizer_surface
+        return surface is None or surface.history_captured()
 
     def admit_visualizer_input(self, *, double_click: Any, middle_click: Any,
                                volume_wheel: Callable[[int], bool]) -> None:
-        scene = self.scene_controller
-        scene.set_visualizer_double_click_admission(double_click)
-        scene.set_visualizer_middle_click_admission(middle_click)
-        scene.set_visualizer_volume_wheel_handler(volume_wheel)
+        self.scene_controller.visualizer_surface.admit_input(double_click=double_click, middle_click=middle_click,
+                                                             volume_wheel=volume_wheel)
 
     def clear_visualizer_input(self) -> None:
-        scene = self._scene
-        if scene is not None:
-            scene.set_visualizer_double_click_admission(None)
-            scene.set_visualizer_middle_click_admission(None)
-            scene.set_visualizer_volume_wheel_handler(None)
+        surface = self._visualizer_surface
+        if surface is not None:
+            surface.clear_input()
 
     def visualizer_contains_scene_position(self, scene_position: Any) -> bool:
-        scene = self._scene
-        return scene is not None and scene.visualizer_contains_scene_position(scene_position)
+        surface = self._visualizer_surface
+        return surface is not None and surface.contains_scene_position(scene_position)
 
     def set_visualizer_expanded_overlays_drawn(self, drawn: bool) -> None:
         if self._scene is not None:
             self._scene.set_visualizer_expanded_overlays_drawn(drawn)
 
     def show_visualizer_preparation(self, name: str, share: float) -> None:
-        if self._scene is not None:
-            self._scene.show_visualizer_preparation(name, share)
+        surface = self._visualizer_surface
+        if surface is not None:
+            surface.show_preparation(name, share)
 
     def set_visualizer_quiet(self, quiet: bool, fade_s: float) -> None:
-        if self._scene is not None:
-            self._scene.set_visualizer_quiet(quiet, fade_s)
+        surface = self._visualizer_surface
+        if surface is not None:
+            surface.set_quiet(quiet, fade_s)
 
-    def discard_unowned_visualizer_admission(self) -> None:
-        if self._scene is not None:
-            self._scene.discard_unowned_visualizer_admission()
+    def discard_unowned_visualizer_admission(self) -> VisualizerRenderIdentity | None:
+        surface = self._visualizer_surface
+        identity = None if surface is None else surface.discard()
+        if identity is not None:
+            self.release_visualizer_view()               # what was told of it has nobody to tell either
+        return identity
 
     def bind_visualizer_render_source(
         self,
@@ -608,10 +618,7 @@ class QuickDisplayRuntime(QObject):
             engine_generation=int(engine_generation),
             activation_id=int(activation_id),
         )
-        self.scene_controller.set_visualizer_render_source(
-            controller.render_bridge,
-            identity,
-        )
+        self.scene_controller.visualizer_surface.bind_source(controller.render_bridge, identity)
         return identity
 
     def bind_visualizer_view(
@@ -646,8 +653,8 @@ class QuickDisplayRuntime(QObject):
             if not callable(sink):
                 raise TypeError(f"visualizer {name} must be callable")
         scene = self.scene_controller
-        scene.set_visualizer_viewport_config_sink(
-            override_sink, framed_view_sink=framed_view_sink, motion_span_sink=motion_span_sink)
+        scene.set_visualizer_viewport_config_sink(override_sink)
+        scene.visualizer_surface.bind_view(framed_view_sink=framed_view_sink, motion_span_sink=motion_span_sink)
         scene.set_presentation_image_listener(environment_listener)
         self._visualizer_place_listener = place_listener
 
@@ -656,6 +663,7 @@ class QuickDisplayRuntime(QObject):
         scene = self._scene
         if scene is not None:
             scene.set_visualizer_viewport_config_sink(None)
+            scene.visualizer_surface.release_view()
             scene.set_presentation_image_listener(None)
 
     def get_target_size(self) -> QSize:

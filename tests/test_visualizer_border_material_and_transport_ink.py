@@ -5,9 +5,7 @@ Visualizer's 4K/90 Hz material-border GPU cost measurement.
 """
 from __future__ import annotations
 
-import ast
 from pathlib import Path
-from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -18,7 +16,6 @@ def read(path: str) -> str:
 
 def test_visualizer_uses_existing_border_material_without_covering_content() -> None:
     qml = read("rendering/quick/qml/VisualizerPresentation.qml")
-    scene = read("rendering/quick/scene_controller.py")
     look = read("rendering/quick/display_look.py")
 
     assert 'property string cardBorderSurfaceMode: "inherit"' in qml
@@ -38,49 +35,32 @@ def test_visualizer_uses_existing_border_material_without_covering_content() -> 
     # Unlike a normal card, this frame must paint *above* the Visualizer.
     assert qml.index('id: visualizerContentHost') < qml.index('id: visualizerBorderMaterialLoader')
     assert qml.index('id: visualizerBorderMaterialLoader') < qml.index('id: cardFrame')
-    assert 'root.setProperty("cardBorderSurfaceMode", self._visualizer_border_surface_mode)' in scene
-    assert 'root.setProperty("cardBorderSurfaceOpacityAdjust", self._visualizer_border_surface_opacity_adjust)' in scene
     assert 'resolve_border_surface_mode(widgets)' in look
     assert 'drawn_opacity_adjust(widgets, "border_surface")' in look
 
 
 def test_visualizer_border_demand_dormant_with_missing_shell_width_or_root() -> None:
-    path = ROOT / "rendering/quick/scene_controller.py"
-    tree = ast.parse(path.read_text(encoding="utf-8"))
-    cls = next(node for node in tree.body if isinstance(node, ast.ClassDef)
-               and node.name == "QuickSceneController")
-    method = next(node for node in cls.body if isinstance(node, ast.FunctionDef)
-                  and node.name == "_surface_materials_in_use")
-    fn = ast.FunctionDef(name="demand", args=method.args, body=method.body,
-                         decorator_list=[], returns=method.returns, type_comment=None)
-    scope: dict[str, object] = {}
-    exec(compile(ast.fix_missing_locations(ast.Module(body=[fn], type_ignores=[])),
-                 str(path), "exec"), scope)
+    from tests._visualizer_surface_doubles import RecordingShell, surface_over
 
-    class Root:
-        def __init__(self, enabled: bool = True, width: float = 3.0) -> None:
-            self.enabled = enabled
-            self.width = width
+    def card(enabled: bool = True, width: float = 3.0) -> RecordingShell:
+        return RecordingShell(cardShellEnabled=enabled, cardBorderWidth=width)
 
-        def property(self, name: str) -> object:
-            return {"cardShellEnabled": self.enabled, "cardBorderWidth": self.width}[name]
-
-    owner = SimpleNamespace(_ordinary_widget_host=None, _context_menu_surface_material="normal",
-                            _visualizer_surface_material="normal", _visualizer_border_surface_mode="glass",
-                            _visualizer_root=Root())
-    demand = scope["demand"]
-    assert demand(owner) == frozenset({"glass"})
-    owner._visualizer_root = Root(False)
-    assert demand(owner) == frozenset()
-    owner._visualizer_root = Root(True, 0.0)
-    assert demand(owner) == frozenset()
-    owner._visualizer_root = None
-    assert demand(owner) == frozenset()
-    owner._visualizer_root = Root()
-    owner._visualizer_border_surface_mode = "inherit"
-    assert demand(owner) == frozenset()
-    owner._visualizer_surface_material = "frosted"
-    assert demand(owner) == frozenset({"frosted"})
+    surface = surface_over(card())
+    surface.set_material("normal", 0.0, "glass", 0.25)
+    assert surface.shell.values["cardBorderSurfaceMode"] == "glass"
+    assert surface.shell.values["cardBorderSurfaceOpacityAdjust"] == 0.25
+    assert surface.materials == frozenset({"glass"})
+    surface._shell = card(False)
+    assert surface.materials == frozenset()
+    surface._shell = card(True, 0.0)
+    assert surface.materials == frozenset()
+    surface._shell = None
+    assert surface.materials == frozenset()
+    surface._shell = card()
+    surface.set_material("normal", 0.0, "inherit", 0.0)
+    assert surface.materials == frozenset()
+    surface.set_material("frosted", 0.0, "inherit", 0.0)
+    assert surface.materials == frozenset({"frosted"})
 
 
 def test_media_dividers_and_outline_have_one_painter_above_material() -> None:

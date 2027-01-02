@@ -87,7 +87,7 @@ def _expanded_visualizer(display) -> None:
 
     ordinary = resolve_visualizer_presentation(policy=get_visualizer_presentation_policy("extruded_bubble"),
                                                display_size=(WIDTH, HEIGHT), outer_origin=(30.0, 60.0), **CHROME)
-    display.scene.apply_visualizer_presentation(
+    display.scene.visualizer_surface.apply_presentation(
         resolve_expanded_visualizer_presentation(ordinary, display_size=(WIDTH, HEIGHT)), active=True)
 
 

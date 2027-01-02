@@ -111,9 +111,9 @@ def test_the_content_host_carries_no_scene_opacity_and_the_item_is_handed_it(qt_
     presentation = resolve_presentation(policy=get_visualizer_presentation_policy("spectrum"),
                                         display_size=(1920.0, 1080.0), outer_origin=(207.0, 310.0),
                                         uniform_visual_scale=1.5, scene_fade=0.75)
-    controller.apply_visualizer_presentation(presentation)
-    root = controller._visualizer_root
-    item = controller._visualizer_item
+    controller.visualizer_surface.apply_presentation(presentation)
+    root = controller.visualizer_surface.shell
+    item = controller.visualizer_surface.item
     host = root.findChild(QQuickItem, "visualizerContentHost")
     assert item.parentItem() is host
     scene = float(root.property("sceneOpacity"))
@@ -126,18 +126,22 @@ def test_the_content_host_carries_no_scene_opacity_and_the_item_is_handed_it(qt_
     assert under.z() < host.z() < over.z()
     for name in ("visualizerCardBackground",):
         assert root.findChild(QQuickItem, name).parentItem() is under
-    for name in ("visualizerCardFrame", "visualizerGlyphRow", "visualizerExpandedOverlays",
-                 "visualizerInteractionGlowLoader"):
-        assert root.findChild(QQuickItem, name).parentItem() is over, name
+    assert root.findChild(QQuickItem, "visualizerCardFrame").parentItem() is over
+    # What the display lays over the card fades with it too: it stands in the same layer.
+    controls = controller._visualizer_controls
+    assert controls.parentItem() is over
+    assert controls.findChild(QQuickItem, "visualizerInteractionGlowLoader").parentItem() is over
+    for name in ("visualizerGlyphRow", "visualizerExpandedOverlays"):
+        assert controls.findChild(QQuickItem, name).parentItem() is controls, name
     assert _effective_opacity(root.findChild(QQuickItem, "visualizerCardBackground")) == pytest.approx(scene)
     assert _effective_opacity(root.findChild(QQuickItem, "visualizerCardFrame")) == pytest.approx(scene)
     # The card's shadow, drawn in the display's shadow lane, fades with it too.
     shadow = controller._scene_root.findChild(QQuickItem, "visualizerCardShadowUnderlay")
     assert float(shadow.opacity()) == pytest.approx(scene)
     # The startup reveal gate multiplies it, and the item follows.
-    assert controller.set_visualizer_startup_reveal_opacity(0.5)
+    assert controller.visualizer_surface.set_startup_reveal_opacity(0.5)
     assert float(root.property("sceneOpacity")) == pytest.approx(0.375)
     assert item.scene_opacity == float(root.property("sceneOpacity"))
     assert _effective_opacity(host) == 1.0
-    controller.set_visualizer_startup_reveal_opacity(1.0)
+    controller.visualizer_surface.set_startup_reveal_opacity(1.0)
     assert item.scene_opacity == pytest.approx(0.75)

@@ -53,7 +53,7 @@ def overlay_slot_presences(scene) -> dict[str, float]:
 
 def native_item_fading(scene) -> bool:
     """Whether the Visualizer's native item is fading in or out (the core's composite state); False with none."""
-    item = scene.visualizer_item
+    item = scene.visualizer_surface.item
     route = None if item is None else item.native_route
     composite = None if route is None else route.trace_composite
     return bool(composite is not None and composite.state().get("fading"))
@@ -131,12 +131,12 @@ def render_mode(mode: str, *, logical: tuple[int, int], dpr: float, frames: int,
                     controller.set_display_motion_span_px(resolve_spectrum_motion_span_px(record))
                 identity = controller.begin_render_activation(
                     engine_generation=engine.get_generation_id(), activation_id=engine.get_activation_id())
-                scene.set_visualizer_render_source(controller.render_bridge, identity)
+                scene.visualizer_surface.bind_source(controller.render_bridge, identity)
                 sync = QuickVisualizerPresentationSync(
                     controller, resolve_presentation=lambda r=record: r,
-                    commit_presentation=lambda presentation: scene.apply_visualizer_presentation(
+                    commit_presentation=lambda presentation: scene.visualizer_surface.apply_presentation(
                         presentation, active=True),
-                    request_present=scene.request_visualizer_present)
+                    request_present=scene.visualizer_surface.request_present)
                 scene.set_visualizer_expanded_overlay_config(
                     resolve_expanded_overlay_config({"fullscreen_overlays": overlays}))
                 scene.announce_visualizer_preset("Display Style: " + style.replace("_", " ").title(), reveal=True)
@@ -152,7 +152,7 @@ def render_mode(mode: str, *, logical: tuple[int, int], dpr: float, frames: int,
                     host.render()
                 settle_style(host)
                 rgba = host.read()
-                root = scene._visualizer_root
+                root = scene._visualizer_controls
                 stage = scene._expanded_overlay_stage()
                 results[style] = {
                     "image": rgba[..., :3].copy(),

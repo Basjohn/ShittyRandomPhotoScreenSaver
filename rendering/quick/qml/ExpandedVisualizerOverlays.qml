@@ -7,7 +7,7 @@ import "SystemStatsRowOrder.js" as RowOrder
 // (Artist, Song and Artwork) and, where the user asks for it, the rows of the System Stats card, each fading in and out
 // gently on its own event.
 //
-// VisualizerPresentation.qml loads this only while the display-wide card is drawn (and the displays are on), so on
+// VisualizerCardControls.qml loads this only while the display-wide card is drawn (and the displays are on), so on
 // every other display, and at any other time, none of it exists: no item, binding, animation or Media subscription.
 // It lives inside the Visualizer card, so it fades with the card's own fade-through and the startup reveal, and
 // paints below the card's controls (z), the OSD lane and the context menu.
@@ -33,7 +33,7 @@ Item {
     id: overlays
     objectName: "expandedVisualizerOverlays"
 
-    // ---- inputs (VisualizerPresentation.qml binds them; the card's chrome is the one card-chrome owner's)
+    // ---- inputs (VisualizerCardControls.qml binds them; the card's chrome is the one card-chrome owner's)
     property var config: ({})
     property string presetName: ""
     property int presetSerial: 0

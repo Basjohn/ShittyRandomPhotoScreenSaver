@@ -100,7 +100,7 @@ def test_runtime_edit_sessions_never_compound_the_content_scale_below_the_minimu
 
     def present():
         assert tick_pipeline.logical_tick(state) is not None and visualizer.sync_present()
-        return scene.visualizer_item.presentation
+        return scene.visualizer_surface.item.presentation
 
     try:
         _configure_visualizer(visualizer, playing=True)

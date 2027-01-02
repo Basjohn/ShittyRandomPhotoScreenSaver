@@ -63,7 +63,7 @@ def _dimming(m):
 
 
 def _visualizer_gates(m):
-    return {round(float(unit.runtime.scene_controller._visualizer_startup_reveal_opacity), 3)
+    return {round(float(unit.runtime.scene_controller.visualizer_surface._startup_reveal_opacity), 3)
             for unit in m.manager.displays}
 
 

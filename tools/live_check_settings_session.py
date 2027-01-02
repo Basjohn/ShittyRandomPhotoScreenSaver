@@ -270,20 +270,19 @@ def _rect(value) -> list | None:
 
 
 def visualizer_card(window) -> dict | None:
-    """The Visualizer card's placement in a display window: the scene's presentation loader (its geometry is the card's
-    Custom Layout rect, display-local) and the drawn card it publishes (``drawnCardRect``). None when the scene has none."""
+    """The Visualizer card's placement in a display window: where it stands on the display, and the drawn card it
+    publishes (``drawnCardRect``). None when the display has none."""
     try:
         from engine.runtime_destruction import qobject_descendants
 
-        loader = next((child for child in qobject_descendants(window.contentItem())
-                       if child.objectName() == "visualizerPresentationLoader"), None)
-        if loader is None:
+        card = next((child for child in qobject_descendants(window.contentItem())
+                     if child.objectName() == "visualizerPresentationRoot"), None)
+        if card is None:
             return None
-        root = loader.property("item")
-        return {"active": bool(loader.property("active")), "visible": bool(loader.isVisible()),
-                "geometry": [round(float(loader.x()), 2), round(float(loader.y()), 2), round(float(loader.width()), 2),
-                             round(float(loader.height()), 2)],
-                "drawn": _rect(root.property("drawnCardRect")) if root is not None else None}
+        return {"active": bool(card.property("presentationActive")), "visible": bool(card.isVisible()),
+                "geometry": [round(float(card.x()), 2), round(float(card.y()), 2), round(float(card.width()), 2),
+                             round(float(card.height()), 2)],
+                "drawn": _rect(card.property("drawnCardRect"))}
     except Exception as exc:  # observation only
         return {"error": repr(exc)}
 

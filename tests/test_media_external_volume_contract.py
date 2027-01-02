@@ -61,14 +61,21 @@ def test_visualizer_volume_wheel_is_event_only_and_custom_gated() -> None:
     assert "visualizerPresentationRoot.volumeWheelEnabled" in qml
 
     controller = _text("rendering/quick/scene_controller.py")
-    # The visualizer volume wheel is disabled while a CUSTOM Edit session owns the
-    # scene and re-enabled when it clears. The enable path now assigns through a
-    # local ``root`` alias of ``self._visualizer_root`` and, at root creation,
-    # gates directly on the custom-layout session, which is the precise
-    # "custom_gated" contract this test guards.
-    assert 'self._visualizer_root.setProperty("volumeWheelEnabled", False)' in controller
-    assert 'root.setProperty("volumeWheelEnabled", self._custom_layout_session is None)' in controller
-    assert 'root.setProperty("volumeWheelEnabled", True)' in controller
+    # The visualizer volume wheel is disabled while a CUSTOM Edit session owns the scene and re-enabled when it clears.
+    assert controller.count("self._visualizer_surface.set_wheel_enabled(False)") == 3  # Edit, direct, Fullscreen Edit
+    assert "self._visualizer_surface.set_wheel_enabled(True)" in controller
+
+    # A card made while Edit has the wheel is told so at once, and a step that still arrives goes nowhere.
+    from tests._visualizer_surface_doubles import RecordingShell, surface_over
+
+    steps: list[int] = []
+    surface = surface_over(RecordingShell())
+    surface.admit_input(double_click=None, middle_click=None, volume_wheel=lambda step: steps.append(step) or True)
+    surface.set_wheel_enabled(False)
+    assert surface.shell.values["volumeWheelEnabled"] is False
+    assert surface._on_volume_step(1) is False and steps == []
+    surface.set_wheel_enabled(True)
+    assert surface._on_volume_step(1) is True and steps == [1]
 
 
 def test_media_settings_expose_collapsed_appearance_seek_and_volume_buckets() -> None:

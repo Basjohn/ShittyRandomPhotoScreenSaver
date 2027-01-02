@@ -49,7 +49,7 @@ def test_display_background_is_direct_and_has_no_material_capture_layer() -> Non
 def test_card_shells_keep_the_plain_rgba_fill_for_normal() -> None:
     card = _text(QML / "OverlayCard.qml")
     widget = _text(QML / "OverlayWidget.qml")
-    visualizer = _text(QML / "VisualizerPresentation.qml")
+    visualizer = _text(QML / "VisualizerPresentation.qml") + _text(QML / "VisualizerCardControls.qml")
     context = _text(QML / "ContextMenu.qml")
     host = _text(ROOT / "rendering" / "quick" / "widgets" / "host.py")
 

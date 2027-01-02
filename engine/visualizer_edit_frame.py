@@ -87,7 +87,7 @@ class VisualizerEditFrame:
             return
         if presentation is None:
             try:
-                presentation = scene.visualizer_item.presentation
+                presentation = scene.visualizer_surface.item.presentation
             except RuntimeError:
                 return
         if presentation is None:
@@ -97,7 +97,7 @@ class VisualizerEditFrame:
             if is_handed and not _is_accepted(owner, logical):
                 logical, is_handed = None, False
             if logical is None:
-                logical = _shown_input(owner, scene.visualizer_item)
+                logical = _shown_input(owner, scene.visualizer_surface.item)
         is_selected = _is_selected(manager._quick_custom_layout_owner.session)
         motion = getattr(controller.presentation_state, "_view_orbit_motion", None)
         is_turning = bool(is_selected and motion is not None and motion.mode_id == mode_id

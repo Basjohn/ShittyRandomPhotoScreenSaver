@@ -48,7 +48,7 @@ LARGE = {
     "rendering/quick/custom_layout_owner.py": 4200,
     "rendering/quick/qml/AchievementPulsePresentation.qml": 1700,
     "rendering/quick/qml/CustomLayoutOverlay.qml": 4200,
-    "rendering/quick/scene_controller.py": 4400,
+    "rendering/quick/scene_controller.py": 3600,
     "rendering/quick/visualizer/native_route.py": 3000,
     "rendering/quick/widgets/media.py": 1800,
     "rendering/widget_descriptors.py": 2500,

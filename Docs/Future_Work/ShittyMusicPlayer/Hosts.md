@@ -521,16 +521,23 @@ production route in its own core-hosted Qt Quick window.
       packet reader and the viewport, and owns attach, quiesce and detach. Two hosts place it: a display's scene, where
       the fullscreen Visualizer is the same item with another record, and the player's window, docked, immersive, popped
       out or as Small's strip. The Studio stays on the route alone: it has no owner, no session and no fade to share. 20
-      of the 28 names a host answers today are the same for every host and live in the display's scene controller; they
-      move, in three steps, each merged by itself and without a changed pixel:
-  1. the item, its shell, the source, the framed view, the quiet dim, the preparing line, the scene's opacity, the move
-     and the hit test leave the controller. The surface is given its parent item, its window and three listeners
-     (placed, presented, card material wanted). *Control:* the scene's opacity not handed on.
-  2. the same cut in QML: the shell, the content, the dim and the preparing line stay; the glyph row with its tips and
-     hints, the glow, the fullscreen overlays and the performance text become the display's own layer over it.
-     *Control:* that layer left out.
-  3. the display's runtime answers those names through its surface; `give()` and `take()` take the place of
-     `transfer_visualizer_to`, which only another display can receive.
+      of the 28 names a host answers are the same for every host and lived in the display's scene controller; they
+      moved, in three steps, each a commit of its own and without a changed pixel:
+  1. [~] built (2 January): the item, its shell, the source, the framed view, the quiet dim, the preparing line, the
+     scene's opacity, the card's material, the move (`give`, `take`) and the hit test stand in the surface. It is given
+     its parent item, its window, the QML engine and five listeners (the card made or gone, placed, presented, card
+     material wanted, the Visualizer gone from here): [what each is
+     for](../../Architecture/Compositor_Architecture.md#70-the-surface-and-its-host). A bare item in a bare window
+     carries it (`tests/test_visualizer_surface.py`). *Control:* the scene's opacity not handed on.
+  2. [~] built (2 January): the same cut in QML. The shell, the content, the dim and the preparing line stay; the glyph
+     row with its tips and hints, the glow, the fullscreen overlays and the performance text are the display's own layer
+     over it ([how](../../Architecture/Compositor_Architecture.md#70-the-surface-and-its-host),
+     `tests/test_visualizer_card_controls.py`). A card in a bare window shows none of it and its file has no word of
+     it. *Control:* that layer left out; that layer laid over the card in the bare window.
+  3. [~] built (2 January): the display's runtime answers those names through its surface, and the scene's controller
+     passes none of them on (a test refuses a new one). `hand_to` moves the Visualizer to any surface and takes it back
+     where that one refuses; `discard` drops one that nobody owns. What the display kept of it for Edit goes by one
+     listener (`left`) in both cases. *Control:* that listener not told.
 - [ ] **What makes a Visualizer knows a display, and is parted** (audit, 2 January): `VisualizerHostBinding` becomes the
       half that makes the owner (mode, model, services) and the half that lays a card out on a display (Media's side,
       stacking, the stored rectangle). The player uses the first. `VisualizerPlace` gets a second kind of card, one that
@@ -698,13 +705,24 @@ filled, and each is measured again when it is.
 | --- | --- | --- |
 | 0 | [Measured on the test desktop](../../Research/Player_Window_Probe_2027-01-02.md). Open: the lead's look on a real screen, never the main one: taskbar, Alt+Tab, snapping by hand, shadow, a real hand on the bar, full screen against R-63 | |
 | 1 | `engine/app_start.py`: [built](../../Architecture/Application_Kernel.md#the-start-and-the-end-of-a-program) | |
-| 2 | The surface, its three steps | |
+| 2 | The surface, its three steps: [~] built, each step audited (`.artifacts/evidence/audits/player/20270102_surface_step2/` and its neighbours). A process's first card takes about 16 ms longer than before, later ones the same | |
 | 3 | The binding parted, the card that fills its place | the owner's change of mode |
 | 4 | The player's window: its class and its life | 0, 1 |
 | 5 | The Visualizer in it, and the poison tests after each change that [goes on](#visualizer-goes-on). Before that two things leave the display, which the player needs as well (audit of 2 January): turning a 3D Visualizer by hand (`_plain_orbit_target_at` and the window's grab), and making and freeing the backdrop (`SurfaceBackdropOwner`), without which its materials show nothing | 2, 3, 4 |
 | 6 | The edge mended: at each step the card trails by one or two frames, and a step holds the program for 16 ms (Spectrum) to 55 (Concrete Rain), because each is drawn two and a half times. The route can reckon the new size in place of waiting to be told it (`_wait_for_framebuffer`). The displays go the same way: their pictures are the control | 0 |
 | 7 | [`covered`](#nobody-sees-it), and with it the rest of a Visualizer whose section is folded or behind another tab: the surface itself knows none (`quiesce` is its end, hidden it works on), so the owner lets it rest | 5 |
 | 8 | [The part that moves things](05_Theme_Skin_Studio.md#motion): its roles, a slide that can be caught and turned round, the give at a list's end, and no movement at all where the system asks for that; shown with plain panels and a made-up list, before any real panel is drawn. At rest it asks for no frame | 4 |
+
+**Before the player lays anything over its Visualizer** (audit of the surface's second step, for pieces 3 and 5):
+
+- It wants the preset steps, Studio, Reset, the 3D hint, tips and the dwell. Not the hover Edit glyphs, the side arrows,
+  the full screen overlays with their lane for the volume, the glow or Jedi. So row, dwell, tips and hint become one
+  file that both hosts take (`VisualizerCardControls.qml` is the display's whole layer), and the display keeps the rest.
+  What ties them together today: the other glyphs borrow Reset's colours, the row's fit counts six fixed places, the
+  hint steps aside for the overlays.
+- `volumeWheelEnabled` stands for "Edit is not open" in five places there. A window that keeps the wheel for its own
+  list and says so would lose the steps, Studio, Rotate and the hint: Edit gets a word of its own (`editing`).
+- Restore, Close and the preset steps have no switch yet.
 
 Beside them: today's editor parted into hand and record, Concrete Rain's cost of a new size, and one record for each
 mode.

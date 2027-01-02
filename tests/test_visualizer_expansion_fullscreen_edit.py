@@ -4,7 +4,7 @@ Operator, 8 Nov: "when we choose edit mode during a fullscreen visualizer we sho
 size/position/placement of the toast and preset text elements and artwork instead of it going back to the full quick
 scene. Like we can most geometry normally."
 
-The bars run the production ``DisplayScene.qml`` / ``VisualizerPresentation.qml`` / ``CustomLayoutOverlay.qml`` and
+The bars run the production ``DisplayScene.qml`` / ``VisualizerCardControls.qml`` / ``CustomLayoutOverlay.qml`` and
 ``QuickSceneController`` in the native core's hidden host (``HiddenDisplayHost``; no window is shown), the real
 ``QuickCustomLayoutOwner`` (its one session, its overlay model and gestures) and a real ``SettingsManager`` in
 ``tmp_path``:
@@ -644,7 +644,7 @@ def test_entering_edit_on_the_expanded_view_opens_fullscreen_edit_without_a_coll
     # (the Visualizer is not a session item, so CUSTOM never hides or re-places it).
     _expanded_card(display)
     _run(display, 60)
-    root = display.scene._visualizer_root
+    root = display.scene.visualizer_surface.shell
     assert root.property("customLayoutWorkingVisible") is True and root.isVisible()
 
     # The context menu's Save is the one Save route: the takeover hears that Edit ended.
@@ -1476,7 +1476,7 @@ def test_the_production_owner_previews_saves_and_cancels_a_turn_while_expanded(q
     def drawn():
         owner.full_display.reapply()           # one publication edge (no logical runtime runs here)
         qt_app.processEvents()
-        return scene.visualizer_item.presentation
+        return scene.visualizer_surface.item.presentation
 
     def turn() -> None:
         model = scene.custom_layout_overlay.model
@@ -1498,7 +1498,7 @@ def test_the_production_owner_previews_saves_and_cancels_a_turn_while_expanded(q
         expanded = drawn()
         assert (expanded.outer_rect != ordinary.outer_rect) is fullscreen
         assert expanded.content_rotation_quarters == 0
-        scene.set_visualizer_startup_reveal_opacity(1.0)
+        scene.visualizer_surface.set_startup_reveal_opacity(1.0)
 
         if mode == "sphere":
             assert edit.start()

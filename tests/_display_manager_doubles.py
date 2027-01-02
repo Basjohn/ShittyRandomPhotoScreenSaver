@@ -296,11 +296,21 @@ def _setter_double(cls: type, overrides: dict[str, Any]) -> SimpleNamespace:
 
 
 def scene_controller_double(**overrides: Any) -> SimpleNamespace:
-    """A no-op for every public ``set_*`` of the real ``QuickSceneController`` and for the preset's name; ``overrides`` must
-    be real members."""
+    """A no-op for every public ``set_*`` of the real ``QuickSceneController`` and of its Visualizer's surface, and for
+    the preset's name; ``overrides`` must be real members."""
     from rendering.quick.scene_controller import QuickSceneController
 
-    return _setter_double(QuickSceneController, {"announce_visualizer_preset": lambda _name, *, reveal: None, **overrides})
+    return _setter_double(QuickSceneController, {"announce_visualizer_preset": lambda _name, *, reveal: None,
+                                                 "visualizer_surface": visualizer_surface_double(), **overrides})
+
+
+def visualizer_surface_double(**overrides: Any) -> SimpleNamespace:
+    """A no-op for every public ``set_*`` of the real ``VisualizerSurface``, and nothing in it; ``overrides`` must be
+    real members."""
+    from rendering.quick.visualizer.surface import VisualizerSurface
+
+    return _setter_double(VisualizerSurface, {"shell": None, "presentation": None, "render_identity": None,
+                                              **overrides})
 
 
 def input_controller_double(**overrides: Any) -> SimpleNamespace:

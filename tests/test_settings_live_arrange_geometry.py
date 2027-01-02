@@ -278,7 +278,7 @@ def test_arrange_updates_the_visualizer_rect_through_the_renewed_owner_without_r
         assert (unit.runtime, unit.runtime.window) == identities
         # No picture that stands still is ever told its new layout: the new owner is, once, before it has drawn or may.
         assert placed == [(renewed, None, False)]
-        actual = unit.runtime.scene_controller.visualizer_item.presentation
+        actual = unit.runtime.scene_controller.visualizer_surface.item.presentation
         # A fresh owner's normal startup hydration is the oracle (planar viewports fit uniformly, so their
         # projected height can differ from the integer persisted rect by more than half a pixel).
         from widgets.spotify_visualizer.visualizer_host_binding import VisualizerHostBinding

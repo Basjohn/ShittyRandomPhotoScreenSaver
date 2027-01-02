@@ -25,6 +25,7 @@ from PySide6.QtCore import QSize
 import engine.startup_reveal as startup_reveal_module
 from engine.display_manager import DisplayManager
 from rendering.quick.state import QuickSceneReadiness
+from tests._display_manager_doubles import scene_controller_double, visualizer_surface_double
 
 GENERATION = 91
 
@@ -70,8 +71,8 @@ def _display(screen_index: int):
         presenter=widgets,
         runtime=SimpleNamespace(
             scene_readiness=_ready(screen_index),
-            scene_controller=SimpleNamespace(
-                set_visualizer_startup_reveal_opacity=_set_visualizer,
+            scene_controller=scene_controller_double(
+                visualizer_surface=visualizer_surface_double(set_startup_reveal_opacity=_set_visualizer),
             ),
         ),
     )

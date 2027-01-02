@@ -16,6 +16,7 @@ from tests._display_manager_doubles import (
     display_runtime_double,
     display_unit_double,
     scene_controller_double,
+    visualizer_surface_double,
 )
 from tests._visualizer_presentation import resolve_presentation
 from core.settings.visualizer_mode_registry import get_visualizer_presentation_policy
@@ -93,7 +94,8 @@ def test_held_orbit_updates_from_gui_publication_and_audio_only_has_no_observer(
     )
     published = []
     scene = scene_controller_double(
-        visualizer_item=SimpleNamespace(presentation=presentation, retained_snapshot=lambda identity: retained[0]),
+        visualizer_surface=visualizer_surface_double(item=SimpleNamespace(
+            presentation=presentation, retained_snapshot=lambda identity: retained[0])),
         set_visualizer_edit_content_envelope=lambda record: published.append((threading.get_ident(), record)),
     )
     from tests._display_manager_doubles import bare_visualizer_owner
@@ -256,7 +258,7 @@ def test_held_orbit_updates_from_gui_publication_and_audio_only_has_no_observer(
         custom_owner.is_editing = False
         def closed_item_must_not_be_sampled(_identity):
             raise AssertionError("closed Edit sampled retained renderer input")
-        scene.visualizer_item.retained_snapshot = closed_item_must_not_be_sampled
+        scene.visualizer_surface.item.retained_snapshot = closed_item_must_not_be_sampled
         manager.visualizer_edit_frame.refresh()
         resolutions.clear()
         publish(103.5)

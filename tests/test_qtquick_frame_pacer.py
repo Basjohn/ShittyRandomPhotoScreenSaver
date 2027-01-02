@@ -10,6 +10,7 @@ import pytest
 from PySide6.QtCore import QObject
 
 from rendering.quick.frame_pacer import QuickFrameDemand, QuickFramePacer, QuickPacerState
+from tests._visualizer_surface_doubles import surface_over
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -319,24 +320,24 @@ def test_scene_counts_visualizer_frames_into_the_gate_only_while_a_transition_ru
     root.setProperty("transitionVisualizerFrames", 0.0)
     from types import SimpleNamespace
 
-    scene = SimpleNamespace(_visualizer_item=_Item(), _scene_root=root,
-                            _transition_frames_active=False, _transition_visualizer_frames=0,
+    scene = SimpleNamespace(_scene_root=root, _transition_frames_active=False, _transition_visualizer_frames=0,
                             _perf_hud_enabled=False)
+    surface = surface_over(item=_Item(), presented=lambda: QuickSceneController._on_visualizer_presented(scene))
 
-    assert QuickSceneController.request_visualizer_present(scene)
+    assert surface.request_present()
     assert root.property("transitionVisualizerFrames") == 0.0
     scene._transition_frames_active = True
     for _ in range(3):
-        assert QuickSceneController.request_visualizer_present(scene)
+        assert surface.request_present()
     assert root.property("transitionVisualizerFrames") == 3.0
     scene._transition_frames_active = False
-    QuickSceneController.request_visualizer_present(scene)
+    surface.request_present()
     assert root.property("transitionVisualizerFrames") == 3.0
     assert _Item.updates == 5
 
 
 def _hud_scene(item_updates: list):
-    """A scene controller's PERF HUD state on plain doubles: the scene and Visualizer roots record each text write
+    """A scene controller's PERF HUD state on plain doubles: the scene and the Visualizer's controls record each text write
     together with how many Visualizer update requests had been made at that moment."""
     from types import SimpleNamespace
 
@@ -368,9 +369,12 @@ def _hud_scene(item_updates: list):
         _perf_last_pacer_skipped=0, _background_item=None, _perf_last_transition_duration_ms=0.0,
         _window=SimpleNamespace(screen_index=1), _visualizer_telemetry=telemetry,
         _perf_last_visualizer_draw_count=0, _perf_last_visualizer_revision=0, _perf_last_native_visualizer=None,
-        _visualizer_bridge=None,
-        _frame_trace=None, _scene_root=_Root("scene"), _visualizer_root=_Root("visualizer"),
-        _visualizer_item=_Item(), _transition_frames_active=False, _transition_visualizer_frames=0)
+        _frame_trace=None, _scene_root=_Root("scene"),
+        _transition_frames_active=False, _transition_visualizer_frames=0)
+    scene._visualizer_surface = surface_over(
+        item=_Item(), presented=lambda: QuickSceneController._on_visualizer_presented(scene))
+    controls = _Root("visualizer")
+    scene._tell_visualizer_controls = lambda **told: [controls.setProperty(*fact) for fact in told.items()]
     scene._write_perf_hud_text = lambda: QuickSceneController._write_perf_hud_text(scene)
     scene._perf_visualizer_window = lambda elapsed_s: QuickSceneController._perf_visualizer_window(scene, elapsed_s)
     scene._perf_gpu_window = lambda: QuickSceneController._perf_gpu_window(scene)
@@ -388,10 +392,10 @@ def test_perf_hud_text_rides_the_visualizer_present_request_while_it_presents() 
     updates: list = []
     scene, writes = _hud_scene(updates)
     # Presenting: a request, then the swap whose HUD window has elapsed (started at 0 ns, long past 1 s).
-    QuickSceneController.request_visualizer_present(scene)
+    scene._visualizer_surface.request_present()
     QuickSceneController._update_perf_hud_on_swap(scene)
     assert writes == [], "the HUD wrote its texts at the swap while the Visualizer presents"
-    QuickSceneController.request_visualizer_present(scene)
+    scene._visualizer_surface.request_present()
     # Written inside the next request, before its own item update (one Qt timer for both).
     assert sorted(writes) == [("scene", 1), ("visualizer", 1)]
     assert len(updates) == 2
@@ -425,10 +429,10 @@ def _drawing_hud(monkeypatch, *, reading, surfaces):
         lambda _cls: SimpleNamespace(submit_io_task=lambda work, **_options: work())))
     composite, draws = object(), iter(range(100, 10_000, 60))
     scene, _writes = _hud_scene([])
-    scene._visualizer_item.native_route = SimpleNamespace(
+    scene._visualizer_surface.item.native_route = SimpleNamespace(
         hud_reading=lambda: NativeHudReading("spectrum", composite, next(draws), 40, authored_now()))
     texts: list[str] = []
-    scene._visualizer_root = SimpleNamespace(setProperty=lambda key, value: texts.append(value))
+    scene._tell_visualizer_controls = lambda perfHudText: texts.append(perfHudText)
 
     def second() -> str:
         scene._perf_window_started_ns = 0
@@ -491,12 +495,12 @@ def test_perf_hud_reports_the_native_route_draws() -> None:
     scene, _writes = _hud_scene([])
     scene._visualizer_telemetry = SimpleNamespace(snapshot=lambda: SimpleNamespace(
         draw_count=0, last_logical_revision=0, last_logical_timestamp=0.0, drawn_mode_id=None))
-    scene._visualizer_item.native_route = route
+    scene._visualizer_surface.item.native_route = route
 
     # Through a whole HUD second (the window started at 0 ns, long past 1 s): the Visualizer text carries the native
     # mode, not the Python node's "-" (the old wiring's, and the [PERF_HUD] row's "none").
     texts: list[str] = []
-    scene._visualizer_root = SimpleNamespace(setProperty=lambda key, value: texts.append(value))
+    scene._tell_visualizer_controls = lambda perfHudText: texts.append(perfHudText)
     QuickSceneController._update_perf_hud_on_swap(scene)
     assert texts and texts[-1].startswith("extruded_bubble draw"), texts
 
@@ -505,10 +509,10 @@ def test_perf_hud_reports_the_native_route_draws() -> None:
     assert (mode, draw_fps, revision_rate) == ("extruded_bubble", 30.0, 30.0) and stamp > 0.0
 
     # A different composite (Spectrum's own item, or a remade one) starts a new count: no delta across it.
-    scene._visualizer_item.native_route = SimpleNamespace(
+    scene._visualizer_surface.item.native_route = SimpleNamespace(
         hud_reading=lambda: NativeHudReading("spectrum", object(), 5, 1, authored_now()))
     assert QuickSceneController._perf_visualizer_window(scene, 1.0)[:3] == ("spectrum", 0.0, 0.0)
 
     # Negative control: the old wiring (no route reading) reports no mode and no draws, as the operator's log did.
-    scene._visualizer_item.native_route = None
+    scene._visualizer_surface.item.native_route = None
     assert QuickSceneController._perf_visualizer_window(scene, 1.0)[:3] == (None, 0.0, 0.0)

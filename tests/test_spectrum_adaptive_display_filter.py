@@ -230,7 +230,7 @@ def test_real_owner_prepares_geometry_before_any_logical_input_and_restores_tran
         owner.set_host(source)
         def fail(_record):
             raise RuntimeError('test-owned target geometry refusal')
-        monkeypatch.setattr(target.scene_controller,'resolve_visualizer_framed_view',fail)
+        monkeypatch.setattr(target.scene_controller.visualizer_surface,'resolve_framed_view',fail)
         with pytest.raises(RuntimeError,match='target geometry refusal'):
             owner.set_host(target)
         assert owner.host is source
@@ -323,7 +323,7 @@ def test_prospective_custom_same_extent_does_not_reuse_outgoing_shell_policy(qt_
         owner.bind(engine_generation=1,activation_id=1)
         owner.controller.set_custom_viewport_override((600.,360.))
         working=owner.place.resolve_ordinary_presentation()
-        runtime.scene_controller.apply_visualizer_presentation(working,active=True)
+        runtime.scene_controller.visualizer_surface.apply_presentation(working,active=True)
         owner.controller.set_custom_viewport_override((600.,360.))
         assert owner.place.resolve_ordinary_presentation().shell_policy == working.shell_policy
         target=owner.place.resolve_ordinary_presentation(mode_id='spectrum')

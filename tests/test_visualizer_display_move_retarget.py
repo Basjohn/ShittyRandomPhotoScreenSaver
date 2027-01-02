@@ -185,7 +185,7 @@ def test_the_arrows_move_keeps_the_live_owner_both_ways_and_rebuilds_nothing(qt_
         assert not rig.layout.is_active
         assert all(unit.runtime.scene_controller._custom_layout_session is None for unit in rig.units)
         # The target shows the rect the move projected (relative position, same shape), not the source's.
-        projected = rig.units[1].runtime.scene_controller.visualizer_item.presentation.outer_rect
+        projected = rig.units[1].runtime.scene_controller.visualizer_surface.item.presentation.outer_rect
         assert projected[2:] == (420.0, 280.0)
         expected_x = round((100 + 210) / 1280 * target_rect.width() - 210)
         assert abs(projected[0] - expected_x) <= 1.0
@@ -207,7 +207,7 @@ def test_a_card_nobody_placed_goes_where_such_a_card_stands_on_the_other_display
         assert rig.publish(2.0)
         _arrow_move_and_save(rig, "right")
         assert rig.current["unit"] is rig.units[1]
-        projected = rig.units[1].runtime.scene_controller.visualizer_item.presentation.outer_rect
+        projected = rig.units[1].runtime.scene_controller.visualizer_surface.item.presentation.outer_rect
         assert projected == (100.0, 100.0, 420.0, 280.0)
     finally:
         rig.close()
@@ -230,7 +230,7 @@ def test_a_refused_move_leaves_the_source_exactly_and_writes_nothing(qt_app, qui
         assert scene.custom_layout_overlay.model.transferItem(_visualizer_row(scene), "right") is True
         _publish_until_moved(rig)
         assert rig.current["unit"] is rig.units[0] and rig.identity() == identity
-        assert scene.visualizer_item.render_identity == identity["render_identity"]   # the retained scene came back
+        assert scene.visualizer_surface.render_identity == identity["render_identity"]   # the retained scene came back
         shown = [fade for index, fade, _wide in commits if index == 0]
         assert 0.0 in shown and shown[-1] == 1.0
         rig.layout.cancel()
@@ -294,7 +294,7 @@ def test_on_the_engine_worker_a_move_keeps_the_session_both_ways(qt_app, worker_
                 done: list = []
 
                 def hop() -> bool:
-                    owner.host.scene_controller.transfer_visualizer_to(target.scene_controller)
+                    owner.host.scene_controller.visualizer_surface.hand_to(target.scene_controller.visualizer_surface)
                     return owner.set_host(target)
                 assert owner.full_display.move_display(target, end_expanded=False, hop=hop, on_complete=done.append)
                 for step in range(400):
@@ -331,7 +331,7 @@ class _PrewarmTrace:
         self.begun: list = []
         self.ended = 0
         self.fed = 0
-        item = scene._ensure_visualizer_items()
+        item = scene.visualizer_surface.attach()
         for name, record in (("begin_prewarm", self.begun.append), ("end_prewarm", None), ("feed_prewarm", None)):
             method = getattr(item, name)
 
@@ -347,7 +347,7 @@ class _PrewarmTrace:
 
     @property
     def root(self):
-        return self.scene._visualizer_root
+        return self.scene.visualizer_surface.shell
 
 
 def _visualizer_row(scene) -> int:
@@ -380,7 +380,7 @@ def test_edits_hop_swaps_into_the_display_its_arrow_prepared(qt_app, quiet_ticks
         model, row = source_scene.custom_layout_overlay.model, _visualizer_row(source_scene)
         identity = rig.owner.render_identity
         model.setTransferHover(row, "right", True)
-        assert trace.begun == [identity] and target_scene.visualizer_item.prewarming
+        assert trace.begun == [identity] and target_scene.visualizer_surface.item.prewarming
         assert rig.owner.full_display.prepared_display is rig.units[1].runtime
         assert trace.root.property("prepareOnly") is True
         rig.publish()
@@ -393,7 +393,7 @@ def test_edits_hop_swaps_into_the_display_its_arrow_prepared(qt_app, quiet_ticks
         assert rig.current["unit"] is rig.units[0]       # the hop waits for the fade-out's zero opacity
         _publish_until_moved(rig)
         assert rig.current["unit"] is rig.units[1] and rig.reloads == []
-        item = target_scene.visualizer_item
+        item = target_scene.visualizer_surface.item
         assert item.render_identity == identity and not item.prewarming
         assert trace.ended == 0                    # adopted, never released
         assert rig.owner.full_display.prepared_display is None
@@ -417,7 +417,7 @@ def test_a_prepared_neighbour_redraws_nothing_until_the_hop_binds_the_live_sourc
         assert rig.publish(2.0)
         target_scene = rig.units[1].runtime.scene_controller
         trace = _PrewarmTrace(target_scene)
-        item = target_scene.visualizer_item
+        item = target_scene.visualizer_surface.item
         updates = [0]
         update = item.update
 
@@ -461,8 +461,8 @@ def test_an_arrow_hop_is_one_fade_through_that_carries_the_gpu_history(qt_app, q
     takes the history before the clear and hands it to the target's item before its bind), in on the target at the
     rect the hop projected; Save then commits the target display. Control (the hop at full opacity, the old path): the
     card moves at once and no capture is ever asked, so the target's drift starts afresh."""
-    from rendering.quick.scene_controller import QuickSceneController
     from rendering.quick.visualizer.item import VisualizerRenderItem
+    from rendering.quick.visualizer.surface import VisualizerSurface
 
     asked: list = []
     checks = {"n": 0}
@@ -471,9 +471,8 @@ def test_an_arrow_hop_is_one_fade_through_that_carries_the_gpu_history(qt_app, q
         checks["n"] += 1
         return checks["n"] > 2
 
-    monkeypatch.setattr(QuickSceneController, "capture_visualizer_history",
-                        lambda self: asked.append(self) or True)
-    monkeypatch.setattr(QuickSceneController, "visualizer_history_captured", captured)
+    monkeypatch.setattr(VisualizerSurface, "capture_history", lambda self: asked.append(self) or True)
+    monkeypatch.setattr(VisualizerSurface, "history_captured", captured)
     events: list = []
     clear, bind = VisualizerRenderItem.clear_render_source, VisualizerRenderItem.bind_render_source
     monkeypatch.setattr(VisualizerRenderItem, "take_held_history",
@@ -506,7 +505,7 @@ def test_an_arrow_hop_is_one_fade_through_that_carries_the_gpu_history(qt_app, q
         assert rig.current["unit"] is rig.units[0] and events == []
         _publish_until_moved(rig)
         assert rig.current["unit"] is rig.units[1] and rig.reloads == [] and rig.owner.render_identity == identity
-        assert asked == [source_scene]                                          # once, on the source
+        assert asked == [source_scene.visualizer_surface]                                          # once, on the source
         assert events[:4] == [("take", 1), ("clear",), ("carry", ("history", identity)), ("bind", identity)], events
         on_source = [fade for index, fade, _wide in commits if index == 0]
         on_target = [fade for index, fade, _wide in commits if index == 1]
@@ -515,7 +514,7 @@ def test_an_arrow_hop_is_one_fade_through_that_carries_the_gpu_history(qt_app, q
         assert on_source[-1] == 0.0                                             # never shown again on the source
         visible_target = [fade for fade in on_target if fade > 0.0]
         assert visible_target == sorted(visible_target) and visible_target[-1] == 1.0
-        local = rig.units[1].runtime.scene_controller.visualizer_item.presentation.outer_rect
+        local = rig.units[1].runtime.scene_controller.visualizer_surface.item.presentation.outer_rect
         assert 0.0 <= local[0] and local[0] + local[2] <= 1280.0                # on the target, inside it
         rig.layout.save()
         assert rig.settings.widgets["spotify_visualizer"]["monitor"] == "2" and rig.reloads == []
@@ -524,7 +523,7 @@ def test_an_arrow_hop_is_one_fade_through_that_carries_the_gpu_history(qt_app, q
         checks["n"] = 0
         _arrow_move_and_save(rig, "left")
         assert rig.current["unit"] is rig.units[0] and rig.reloads == [] and rig.owner.render_identity == identity
-        assert asked == [source_scene, rig.units[1].runtime.scene_controller]
+        assert asked == [unit.runtime.scene_controller.visualizer_surface for unit in rig.units]
         assert events[:4] == [("take", 2), ("clear",), ("carry", ("history", identity)), ("bind", identity)], events
     finally:
         rig.close()
@@ -617,7 +616,7 @@ def test_a_move_to_another_display_during_a_change(qt_app, quiet_ticks, first):
         _publish_until_moved(rig)
         assert rig.current["unit"] is rig.units[1] and owner.host is rig.units[1].runtime and rig.reloads == []
         assert owner.controller.mode_id == target == owner.render_identity.mode_id and not owner.mode_change.is_requested
-        record = owner.host.scene_controller.visualizer_item.presentation
+        record = owner.host.scene_controller.visualizer_surface.item.presentation
         assert record.scene_fade == record.content_fade == 1.0
         rig.layout.cancel()
     finally:
@@ -650,7 +649,7 @@ def test_an_edit_mode_switch_to_a_framed_3d_profile_publishes_with_the_targets_s
         for _ in range(3):
             rig.publish()
         scene = owner.host.scene_controller
-        outgoing = scene.visualizer_item.presentation
+        outgoing = scene.visualizer_surface.item.presentation
         refused = []
         publish = owner.controller.publish_render_snapshot
         monkey = (lambda logical, presentation, **kwargs:
@@ -658,7 +657,7 @@ def test_an_edit_mode_switch_to_a_framed_3d_profile_publishes_with_the_targets_s
         owner.controller.publish_render_snapshot = monkey
         _switch_mode(rig, "extruded_spectrum")
         assert refused == [] and rig.reloads == []
-        record = scene.visualizer_item.presentation
+        record = scene.visualizer_surface.item.presentation
         draft = next(entry for entry in rig.layout.session.items() if entry.model_identity == "spotify_visualizer"
                      and not entry.profile_parked and not entry.removed)
         assert draft.source_key.geometry_variant == "3d:extruded_spectrum"
@@ -744,7 +743,7 @@ def test_cancel_after_a_mode_switch_inside_edit_leaves_no_place_of_the_cancelled
             assert rig.reloads == [] and rig.current["unit"] is rig.units[0]
             heard = rig.owner.place.set_authored_outer_origin(120., 130.)
             rig.publish()
-            record = rig.owner.host.scene_controller.visualizer_item.presentation
+            record = rig.owner.host.scene_controller.visualizer_surface.item.presentation
             return heard, record.outer_rect, record.viewport_extent, record.content_rotation_quarters
         finally:
             rig.close()
@@ -771,11 +770,11 @@ def test_cancel_over_a_card_that_is_gone_closes_edit_and_asks_for_one_rebuild(qt
         baseline = session.restore_baseline
         with monkeypatch.context() as patch:
             if found == "by-the-baseline":
-                patch.setattr(scene, "apply_visualizer_presentation", gone)
+                patch.setattr(scene.visualizer_surface, "apply_presentation", gone)
                 patch.setattr(session, "restore_baseline", gone)
             else:
                 patch.setattr(session, "restore_baseline",
-                              lambda: (baseline(), patch.setattr(scene, "apply_visualizer_presentation", gone)))
+                              lambda: (baseline(), patch.setattr(scene.visualizer_surface, "apply_presentation", gone)))
             assert rig.layout.cancel() is True
         assert not rig.layout.is_active and rig.reloads == ["cancel_corrupt_retained_runtime"]
     finally:
@@ -833,7 +832,7 @@ def test_a_new_render_identity_while_the_arrow_is_held_is_prepared_again(qt_app,
         assert rig.publish(2.0)
         target_scene = rig.units[1].runtime.scene_controller
         trace = _PrewarmTrace(target_scene)
-        item = target_scene.visualizer_item
+        item = target_scene.visualizer_surface.item
         prepared: set[int] = set()
         item.renderer_prepared = lambda mode_id, activation_id: int(activation_id) in prepared
         assert rig.layout.start() is True
@@ -880,7 +879,7 @@ def test_an_abandoned_arrow_hover_releases_the_prepared_display_exactly_once(qt_
         assert len(trace.begun) == 1
         model.setTransferHover(row, "right", False)
         assert trace.ended == 1
-        assert not target_scene.visualizer_item.prewarming
+        assert not target_scene.visualizer_surface.item.prewarming
         assert trace.root.property("presentationActive") is False and trace.root.property("prepareOnly") is False
         model.setTransferHover(row, "right", False)
         rig.layout.cancel()
@@ -954,13 +953,13 @@ def _record_commits(rig: _Rig) -> list:
     seen: list = []
     for index, unit in enumerate(rig.units):
         scene = unit.runtime.scene_controller
-        apply = scene.apply_visualizer_presentation
+        apply = scene.visualizer_surface.apply_presentation
 
         def recording(presentation, *, active=True, _apply=apply, _index=index):
             seen.append((_index, round(float(presentation.scene_fade), 4),
                          presentation.outer_rect[2] > 1000.0))
             return _apply(presentation, active=active)
-        scene.apply_visualizer_presentation = recording
+        scene.visualizer_surface.apply_presentation = recording
     return seen
 
 
@@ -1023,10 +1022,9 @@ def test_a_move_captures_the_gpu_history_as_the_fade_out_begins_and_holds_the_so
     follows the landing; a capture that never lands holds it no longer than ``_HISTORY_CAPTURE_DEADLINE_S`` and the
     move completes (the target starts its history afresh). Control: a mode with no GPU history holds nothing."""
     from core.expanded_visualizer_takeover import Phase
-    from rendering.quick.scene_controller import QuickSceneController
+    from rendering.quick.visualizer.surface import VisualizerSurface
     from widgets.spotify_visualizer import visualizer_full_display as part
 
-    rig = _Rig(qt_app, QRect(1280, 0, 1920, 1080))
     asked: list = []
     checks = {"n": 0}
 
@@ -1038,8 +1036,9 @@ def test_a_move_captures_the_gpu_history_as_the_fade_out_begins_and_holds_the_so
         checks["n"] += 1
         return lands_after is not None and checks["n"] > lands_after
 
-    monkeypatch.setattr(QuickSceneController, "capture_visualizer_history", capture)
-    monkeypatch.setattr(QuickSceneController, "visualizer_history_captured", captured)
+    monkeypatch.setattr(VisualizerSurface, "capture_history", capture)
+    monkeypatch.setattr(VisualizerSurface, "history_captured", captured)
+    rig = _Rig(qt_app, QRect(1280, 0, 1920, 1080))      # last: its threads end with the try alone
     try:
         assert rig.publish(2.0)
         coordinator = _coordinator(rig, [], [])
@@ -1051,7 +1050,7 @@ def test_a_move_captures_the_gpu_history_as_the_fade_out_begins_and_holds_the_so
             if coordinator.phase is not Phase.TRANSFER_PENDING:
                 break
         assert coordinator.phase is Phase.EXPANDED and rig.current["unit"] is target
-        assert asked == [source.runtime.scene_controller]             # once, on the source
+        assert asked == [source.runtime.scene_controller.visualizer_surface]   # once, on the source
         on_source = [fade for index, fade, _wide in commits if index == 0]
         held = [fade for fade in on_source if fade == round(part._PREWARM_SCENE_FADE, 4)]
         assert held                                                   # the source held, still drawn
@@ -1065,11 +1064,11 @@ def test_a_move_captures_the_gpu_history_as_the_fade_out_begins_and_holds_the_so
 
 def test_control_a_move_with_no_gpu_history_holds_nothing(qt_app, quiet_ticks, monkeypatch):
     from core.expanded_visualizer_takeover import Phase
-    from rendering.quick.scene_controller import QuickSceneController
+    from rendering.quick.visualizer.surface import VisualizerSurface
     from widgets.spotify_visualizer import visualizer_full_display as part
 
-    monkeypatch.setattr(QuickSceneController, "capture_visualizer_history", lambda self: False)
-    monkeypatch.setattr(QuickSceneController, "visualizer_history_captured", lambda self: False)
+    monkeypatch.setattr(VisualizerSurface, "capture_history", lambda self: False)
+    monkeypatch.setattr(VisualizerSurface, "history_captured", lambda self: False)
     rig = _Rig(qt_app, QRect(1280, 0, 1920, 1080))
     try:
         assert rig.publish(2.0)
@@ -1099,7 +1098,7 @@ def test_fullscreen_excursion_returns_to_the_ordinary_card(qt_app, quiet_ticks, 
         assert rig.owner.place.set_authored_outer_origin(793., 363.)
         source, target = rig.units
         source_scene = source.runtime.scene_controller
-        before = source_scene.visualizer_item.presentation.outer_rect
+        before = source_scene.visualizer_surface.item.presentation.outer_rect
         if route == "restored-at-startup":
             rig.settings.set("widgets.spotify_visualizer.expanded_display_requested", True)
         placement = rig.settings.get_widgets_map()
@@ -1160,7 +1159,7 @@ def test_fullscreen_excursion_returns_to_the_ordinary_card(qt_app, quiet_ticks, 
         collapse()
         assert coordinator.phase is Phase.ORDINARY
         assert rig.current["unit"] is source
-        assert source_scene.visualizer_item.presentation.outer_rect == before
+        assert source_scene.visualizer_surface.item.presentation.outer_rect == before
         assert rig.settings.get_widgets_map() == placement
         assert rig.identity() == identity and rig.reloads == []
         assert coordinator.covered_unit is None
@@ -1187,7 +1186,7 @@ def test_a_fullscreen_excursion_comes_back_on_its_display_after_a_settings_retur
         assert rig.publish(2.0)
         assert rig.owner.place.set_authored_outer_origin(793., 363.)
         source, target = rig.units
-        before = source.runtime.scene_controller.visualizer_item.presentation.outer_rect
+        before = source.runtime.scene_controller.visualizer_surface.item.presentation.outer_rect
         covers, writes = [], []
         coordinator = _coordinator(rig, covers, writes)
 
@@ -1217,7 +1216,7 @@ def test_a_fullscreen_excursion_comes_back_on_its_display_after_a_settings_retur
         assert coordinator.glyph_pressed(target, False)
         settle()
         assert coordinator.phase is Phase.ORDINARY and rig.current["unit"] is source
-        assert source.runtime.scene_controller.visualizer_item.presentation.outer_rect == before
+        assert source.runtime.scene_controller.visualizer_surface.item.presentation.outer_rect == before
         assert writes == [True, False]
     finally:
         rig.close()
@@ -1295,7 +1294,7 @@ def test_3d_fullscreen_return_hop_preserves_ordinary_display_geometry(qt_app, qu
         assert coordinator.glyph_pressed(d1, False)
         finish(Phase.ORDINARY)
         assert rig.current["unit"] is d1
-        assert d1.runtime.scene_controller.visualizer_item.presentation.outer_rect == rect
+        assert d1.runtime.scene_controller.visualizer_surface.item.presentation.outer_rect == rect
         assert rig.owner.place.ordinary_presentation.viewport_extent == extent
         assert rig.settings.get_widgets_map() == before_settings | {"spotify_visualizer": {
             **before_settings["spotify_visualizer"], "expanded_display_requested": False}}

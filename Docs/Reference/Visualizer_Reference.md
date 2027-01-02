@@ -299,7 +299,7 @@ lower-passive-handler stacking exception, which does not authorize stealing that
 `test_lower_retained_mouse_area_exclusive_grab_keeps_its_press_and_release` in
 `tests/test_visualizer_plain_orbit.py`. Physical orbit remains operator acceptance (synthetic Qt presses are not).
 
-Framed 3D modes reuse `VisualizerPresentation.qml` for a noninteractive keyboard/mouse hint at the top right. A pointer
+Framed 3D modes have a noninteractive keyboard/mouse hint at the top right (`VisualizerCardControls.qml`). A pointer
 entry gently reveals the supplied artwork with the hover chrome; fade-out begins after five seconds even if the pointer
 stays inside. Internal movement, menu dismissal and Ctrl changes do not restart the visit; leaving/re-entering admits
 another visit. The retained animation is suppressed during Edit/direct layout gestures, menus, hidden/borderless

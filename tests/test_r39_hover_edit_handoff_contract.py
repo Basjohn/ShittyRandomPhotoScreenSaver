@@ -9,7 +9,7 @@ def source(file):
 
 def test_hover_glyphs_require_existing_interaction_admission():
     ordinary = source('rendering/quick/qml/OverlayWidget.qml')
-    visualizer = source('rendering/quick/qml/VisualizerPresentation.qml')
+    visualizer = source('rendering/quick/qml/VisualizerCardControls.qml')
     glue = source('rendering/quick/scene_controller.py')
     # What a press does: tests/test_hover_rotate_without_edit.py and test_visualizer_hover_transfer.py.
     assert 'hoverEditGlyphRequested(action)' in ordinary

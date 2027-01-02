@@ -231,13 +231,13 @@ def test_feedback_has_no_polling_or_texture_capture():
 
 def test_glow_requires_a_real_card_shell_for_all_widget_families_and_visualizer():
     qml = quick_qml_root()
-    visualizer = (qml / "VisualizerPresentation.qml").read_text(encoding="utf-8")
+    visualizer = (qml / "VisualizerCardControls.qml").read_text(encoding="utf-8")
     clock = (qml / "ClockPresentation.qml").read_text(encoding="utf-8")
     overlay = (qml / "OverlayWidget.qml").read_text(encoding="utf-8")
     glow = (qml / "WidgetInteractionGlow.qml").read_text(encoding="utf-8")
 
     assert 'objectName: "visualizerInteractionGlowLoader"' in visualizer
-    assert "readonly property bool interactionGlowEligible: cardShellEnabled" in visualizer
+    assert "readonly property bool interactionGlowEligible: shell.cardShellEnabled" in visualizer
     assert "readonly property bool interactionGlowEligible: cardShellEnabled" in overlay
     assert "interactionGlowEligible" in visualizer and "interactionGlowEligible" in overlay
     assert "HoverHandler" in visualizer and "blocking: false" in visualizer

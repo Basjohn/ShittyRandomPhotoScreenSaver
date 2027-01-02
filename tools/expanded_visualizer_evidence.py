@@ -172,7 +172,7 @@ def owner_replay(clip: Any, mode: str, *, preset: int = 0, settings: Any = None,
                 # A saved CUSTOM rect and world, hydrated exactly as the host binding does before start.
                 owner.place.configure_committed_layout(local_rect=committed[0], viewport_extent=committed[1])
             owner.bind(engine_generation=engine.get_generation_id(), activation_id=engine.get_activation_id())
-            item = runtime.scene_controller
+            surface = runtime.scene_controller.visualizer_surface
             for index, feature in enumerate(clip.frames):
                 current[0] = index
                 clock[0] = feature.timestamp_us / 1_000_000.0
@@ -198,7 +198,7 @@ def owner_replay(clip: Any, mode: str, *, preset: int = 0, settings: Any = None,
                 # The view the owner's main side would send (``VIS_SET_VIEW``) after this frame's presentation: a
                 # worker replay applies it before the next tick, as the production link does (N0.4).
                 views.append(controller.layout_metrics_snapshot)
-                presentation = item.visualizer_item.presentation if item.visualizer_item is not None else None
+                presentation = surface.presentation
                 drawn.append(tuple(presentation.outer_rect) if presentation is not None else ())
                 extents.append(tuple(controller.committed_viewport_extent))
                 if keep_frames:
@@ -207,7 +207,7 @@ def owner_replay(clip: Any, mode: str, *, preset: int = 0, settings: Any = None,
             if collapse_at is not None:
                 ordinary_records["after"] = owner.place.resolve_ordinary_presentation()
                 ordinary_records["after_extent"] = controller.committed_viewport_extent
-                ordinary_records["after_drawn"] = item.visualizer_item.presentation
+                ordinary_records["after_drawn"] = surface.presentation
             display = tuple(runtime.display_identity.geometry)
     finally:
         from tools.visualizer_replay.owner_worker_gate import finish_runtime_retirement
@@ -563,14 +563,14 @@ def render_views(clip: Any, *, logical: tuple[int, int], dpr: float, capture_at:
                 reanalysis = PcmReanalysis() if hears_raw_bands(mode, heard) else None
                 identity = controller.begin_render_activation(
                     engine_generation=engine.get_generation_id(), activation_id=engine.get_activation_id())
-                scene.set_visualizer_render_source(controller.render_bridge, identity)
+                scene.visualizer_surface.bind_source(controller.render_bridge, identity)
                 spectrum_record = None
                 motion_geometry = None
                 sync = QuickVisualizerPresentationSync(
                     controller, resolve_presentation=(lambda: spectrum_record) if mode == "spectrum" else resolve,
-                    commit_presentation=lambda presentation: scene.apply_visualizer_presentation(
+                    commit_presentation=lambda presentation: scene.visualizer_surface.apply_presentation(
                         presentation, active=True),
-                    request_present=scene.request_visualizer_present,
+                    request_present=scene.visualizer_surface.request_present,
                 )
                 route.update(expanded=name == "expanded", start=None)
                 for index, feature in enumerate(clip.frames[:last + 1]):
@@ -604,7 +604,7 @@ def render_views(clip: Any, *, logical: tuple[int, int], dpr: float, capture_at:
                 if sequence is None:
                     _drawn_once_warm(scene, host)
                     rgba = host.read()
-                    presentation = scene.visualizer_item.presentation
+                    presentation = scene.visualizer_surface.item.presentation
                     lit = float((rgba[..., :3].max(axis=2) > 24).mean())
                     results[name] = {
                         "outer_rect": list(presentation.outer_rect),
@@ -632,7 +632,7 @@ def _drawn_once_warm(scene: Any, host: Any) -> None:
     driver took about 1 s for its pipelines, against 48 ms on Windows)."""
     import time
 
-    item = scene.visualizer_item
+    item = scene.visualizer_surface.item
     route = None if item is None else item.native_route
     deadline = time.monotonic() + WARM_SECONDS
     while True:

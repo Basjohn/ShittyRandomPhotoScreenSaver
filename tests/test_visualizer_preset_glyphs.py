@@ -9,6 +9,7 @@ from PySide6.QtQuick import QQuickItem, QQuickRenderControl, QQuickWindow
 from rendering.custom_layout_session import CustomLayoutSession
 from rendering.quick.custom_layout_overlay import CustomLayoutOverlayModel
 from tests.test_qtquick_custom_layout_overlay import _item, _quick_items_named
+from tests._visualizer_surface_doubles import card_with_controls
 from tests.test_visualizer_control_hints import _click, _frame, _move
 from ui.resources.registration import ensure_core_resources
 
@@ -54,14 +55,10 @@ def _retire(window, qt_app):
 @pytest.mark.parametrize("camera", [False, True])
 def test_preset_glyphs_click_both_directions_and_delay_tooltips(qt_app, qtbot, editing, camera):
     engine = QQmlEngine()
-    component, root = _load(engine, "VisualizerPresentation.qml")
-    root.setWidth(600)
-    root.setHeight(360)
-    for key, value in dict(presentationActive=True, widgetGlowAdmitted=True,
-                           cameraResetAvailable=camera, volumeWheelEnabled=not editing).items():
-        root.setProperty(key, value)
     window = _hidden_window(700, 460)
-    root.setParentItem(window.contentItem())
+    card, root = card_with_controls(engine, window.contentItem(), width=600, height=360, presentationActive=True,
+                                    widgetGlowAdmitted=True, cameraResetAvailable=camera,
+                                    volumeWheelEnabled=not editing)
     directions = []
     root.presetStepRequested.connect(directions.append)
     overlay = None
@@ -110,22 +107,18 @@ def test_preset_glyphs_click_both_directions_and_delay_tooltips(qt_app, qtbot, e
             overlay.setProperty("sessionModel", None)
             overlay.setParentItem(None)
             overlay.deleteLater()
-        root.setParentItem(None)
-        root.deleteLater()
+        card.setParentItem(None)
+        card.deleteLater()
         _retire(window, qt_app)
 
 
 def test_studio_and_rotate_glyph_clicks_use_one_shared_qml_signal(qt_app, qtbot):
     engine = QQmlEngine()
-    component, root = _load(engine, "VisualizerPresentation.qml")
-    root.setWidth(660)
-    root.setHeight(380)
-    for key, value in dict(presentationActive=True, widgetGlowAdmitted=True, volumeWheelEnabled=True,
-                           cameraResetAvailable=True, expandGlyphAvailable=True,
-                           studioGlyphAvailable=True, contentRotateGlyphAvailable=True).items():
-        root.setProperty(key, value)
     window = _hidden_window(750, 490)
-    root.setParentItem(window.contentItem())
+    card, root = card_with_controls(engine, window.contentItem(), width=660, height=380, presentationActive=True,
+                                    widgetGlowAdmitted=True, volumeWheelEnabled=True, cameraResetAvailable=True,
+                                    expandGlyphAvailable=True, studioGlyphAvailable=True,
+                                    contentRotateGlyphAvailable=True)
     actions = []
     root.hoverEditGlyphRequested.connect(actions.append)
     _frame(window)
@@ -156,8 +149,8 @@ def test_studio_and_rotate_glyph_clicks_use_one_shared_qml_signal(qt_app, qtbot)
             assert actions[-1] == action
         assert actions == ["studio", "rotate", "studio", "rotate"]
     finally:
-        root.setParentItem(None)
-        root.deleteLater()
+        card.setParentItem(None)
+        card.deleteLater()
         _retire(window, qt_app)
 
 

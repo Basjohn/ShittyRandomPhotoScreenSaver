@@ -705,7 +705,7 @@ def _renewed_through_the_seam(m, mode):
     old = _running(m)
     assert m.rig.stops == [] and old is not None and old.controller.mode_id == mode
     scene = m.manager.visualizer_admission.display.runtime.scene_controller
-    item = scene._visualizer_item
+    item = scene.visualizer_surface.item
     old_bridge, old_identity = item._bridge, item.render_identity
     assert old_bridge is old.controller.render_bridge and old_identity is not None
     seam = _RouteSeam()
@@ -716,7 +716,8 @@ def _renewed_through_the_seam(m, mode):
         item._native_route = None
     new = _running(m)
     assert m.rig.stops == [] and new is not None and new is not old
-    assert m.manager.visualizer_admission.display.runtime.scene_controller._visualizer_item is item     # the item is kept
+    shown = m.manager.visualizer_admission.display.runtime.scene_controller
+    assert shown.visualizer_surface.item is item                                                   # the item is kept
     return seam, old_bridge, old_identity, new.controller.render_bridge
 
 
@@ -740,9 +741,9 @@ def test_negative_control_without_the_clear_the_renewed_bridge_binds_under_the_r
     """Without the clear the item goes from the retired bridge to the renewed one with no unbind between, under the
     same identity (the renewal's same mode on a fresh engine starts its ids where the last one did): the route would
     keep the retired frame (``test_control_an_uncleared_source_keeps_the_retired_activations_frame_...``)."""
-    from rendering.quick.scene_controller import QuickSceneController
+    from rendering.quick.runtime import QuickDisplayRuntime
 
-    monkeypatch.setattr(QuickSceneController, "discard_unowned_visualizer_admission", lambda self: None)
+    monkeypatch.setattr(QuickDisplayRuntime, "discard_unowned_visualizer_admission", lambda self: None)
     seam, _old_bridge, old_identity, new_bridge = _renewed_through_the_seam(real_owner_rig, "spectrum")
     assert not [i for i, (bridge, identity) in enumerate(seam.syncs) if bridge is None and identity is None]
     first = next(identity for bridge, identity in seam.syncs if bridge is new_bridge)
@@ -818,7 +819,7 @@ def test_a_display_the_takeover_covers_again_changes_cover_only_behind_the_close
     # The retirement's takeover uncover and the restore's cover both happen while the gate is closed: never seen.
     assert changes[id(expanded.runtime.scene_controller)] == [(False, 0.25, 0.0), (True, 0.0, 0.0)]
     assert changes[id(other.runtime.scene_controller)] == []
-    assert _gates(m) == {1.0} and expanded.runtime.scene_controller._visualizer_startup_reveal_opacity == 1.0
+    assert _gates(m) == {1.0} and expanded.runtime.scene_controller.visualizer_surface._startup_reveal_opacity == 1.0
 
 
 def test_a_display_the_takeover_releases_uncovers_behind_the_gate_and_comes_back_with_the_reveal(vrig, monkeypatch):

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from PySide6.QtCore import QObject, QPoint, QRect
@@ -23,6 +24,7 @@ from rendering.quick.scene_controller import QuickSceneController, QuickSceneFac
 from rendering.quick.state import QuickWindowPolicy
 from rendering.quick.widgets.host import OverlayWidgetGeometry
 from rendering.quick.window import QuickDisplayWindow
+from tests._display_manager_doubles import visualizer_surface_double
 from tests._visualizer_presentation import resolve_presentation as resolve_visualizer_presentation
 from widgets.spotify_visualizer.render_bridge import VisualizerSnapshotBridge
 from widgets.spotify_visualizer.runtime_controller import VisualizerRuntimeController
@@ -590,11 +592,9 @@ def test_shared_session_transfer_moves_frame_between_display_models_and_cancel_r
 def test_visualizer_scene_coordinator_rejects_occupied_target_and_rolls_back() -> None:
     class _SceneStub:
         def __init__(self, identity) -> None:
-            self.visualizer_render_identity = identity
             self.transfers: list[object] = []
-
-        def transfer_visualizer_to(self, target) -> None:
-            self.transfers.append(target)
+            self.visualizer_surface = visualizer_surface_double(render_identity=identity,
+                                                                hand_to=self.transfers.append)
 
     session = CustomLayoutSession()
     visualizer = _item(
@@ -615,9 +615,9 @@ def test_visualizer_scene_coordinator_rejects_occupied_target_and_rolls_back() -
     # rolls the source placement back and re-raises, and never touches the source
     # scene. Simulate a live-owned target that the handler refuses.
     def _reject_occupied_target(source, target):
-        if getattr(target, "visualizer_render_identity", None) is not None:
+        if target.visualizer_surface.render_identity is not None:
             raise RuntimeError("target already has a retained scene admission")
-        source.transfer_visualizer_to(target)
+        source.visualizer_surface.hand_to(target.visualizer_surface)
 
     coordinator = QuickCustomLayoutSceneCoordinator(
         session,
@@ -1070,9 +1070,9 @@ def test_visualizer_cross_display_transfer_rehomes_one_render_admission(
     source_controller = QuickSceneController(window=source_window, factory=factory)
     target_controller = QuickSceneController(window=target_window, factory=factory)
     monkeypatch.setattr(
-        target_controller,
-        "_display_device_pixel_ratio",
-        lambda: 2.25,
+        target_controller.visualizer_surface,
+        "_window",
+        SimpleNamespace(devicePixelRatio=lambda: 2.25),
     )
     presentation = resolve_visualizer_presentation(
         policy=get_visualizer_presentation_policy("spectrum"),
@@ -1093,7 +1093,8 @@ def test_visualizer_cross_display_transfer_rehomes_one_render_admission(
     session.add_item(visualizer)
     coordinator = QuickCustomLayoutSceneCoordinator(
         session,
-        visualizer_transfer_handler=lambda source, target: source.transfer_visualizer_to(target),
+        visualizer_transfer_handler=lambda source, target: source.visualizer_surface.hand_to(
+            target.visualizer_surface),
     )
     coordinator.register_scene("display:a", source_controller)
     coordinator.register_scene("display:b", target_controller)
@@ -1120,9 +1121,9 @@ def test_visualizer_cross_display_transfer_rehomes_one_render_admission(
         activation_id=13,
         mode_id="spectrum",
     )
-    source_controller.set_visualizer_render_source(bridge, render_identity)
-    source_controller.apply_visualizer_presentation(presentation)
-    source_item_identity = id(source_controller.visualizer_item)
+    source_controller.visualizer_surface.bind_source(bridge, render_identity)
+    source_controller.visualizer_surface.apply_presentation(presentation)
+    source_item_identity = id(source_controller.visualizer_surface.item)
 
     source_model.moveItem(0, 860.0, 140.0, 900.0, 170.0)
 
@@ -1135,19 +1136,14 @@ def test_visualizer_cross_display_transfer_rehomes_one_render_admission(
     assert source_state["instantiated"] is True
     assert source_state["render_identity"] is None
     assert target_state["instantiated"] is True
-    assert target_controller.visualizer_item.render_identity == render_identity
-    assert target_controller.visualizer_item.presentation is not None
-    assert target_controller.visualizer_item.presentation.dpr == pytest.approx(2.25)
+    assert target_controller.visualizer_surface.item.render_identity == render_identity
+    assert target_controller.visualizer_surface.item.presentation is not None
+    assert target_controller.visualizer_surface.item.presentation.dpr == pytest.approx(2.25)
     assert bridge.identity == render_identity
-    assert id(target_controller.visualizer_item) != source_item_identity
-    target_loader = target_controller.scene_root.findChild(
-        QQuickItem,
-        "visualizerPresentationLoader",
-    )
-    assert target_loader is not None
-    target_root = target_loader.property("item")
+    assert id(target_controller.visualizer_surface.item) != source_item_identity
+    target_root = target_controller.visualizer_surface.shell
     assert target_root is not None
-    assert (target_loader.x(), target_loader.y()) == (60.0, 140.0)
+    assert (target_root.x(), target_root.y()) == (60.0, 140.0)
     assert target_root.property("presentationActive") is True
     assert target_root.property("customLayoutWorkingVisible") is True
 
@@ -1161,20 +1157,15 @@ def test_visualizer_cross_display_transfer_rehomes_one_render_admission(
     # render identity.
     assert target_state["instantiated"] is True
     assert target_state["render_identity"] is None
-    assert source_controller.visualizer_item.render_identity == render_identity
-    assert source_controller.visualizer_item.presentation is not None
-    assert source_controller.visualizer_item.presentation.dpr == pytest.approx(
+    assert source_controller.visualizer_surface.item.render_identity == render_identity
+    assert source_controller.visualizer_surface.item.presentation is not None
+    assert source_controller.visualizer_surface.item.presentation.dpr == pytest.approx(
         source_window.devicePixelRatio()
     )
     assert bridge.identity == render_identity
-    source_loader = source_controller.scene_root.findChild(
-        QQuickItem,
-        "visualizerPresentationLoader",
-    )
-    assert source_loader is not None
-    source_root = source_loader.property("item")
+    source_root = source_controller.visualizer_surface.shell
     assert source_root is not None
-    assert (source_loader.x(), source_loader.y()) == (120.0, 90.0)
+    assert (source_root.x(), source_root.y()) == (120.0, 90.0)
     assert source_root.property("presentationActive") is True
     assert source_root.property("customLayoutWorkingVisible") is True
 
@@ -1255,22 +1246,18 @@ def test_visualizer_custom_session_preserves_retained_item_and_render_identity(q
         activation_id=7,
         mode_id="spectrum",
     )
-    controller.set_visualizer_render_source(bridge, render_identity)
-    controller.apply_visualizer_presentation(presentation)
-    render_item = controller.visualizer_item
+    controller.visualizer_surface.bind_source(bridge, render_identity)
+    controller.visualizer_surface.apply_presentation(presentation)
+    render_item = controller.visualizer_surface.item
     render_item_identity = id(render_item)
     visualizer_root = controller.scene_root.findChild(
         QQuickItem,
         "visualizerPresentationRoot",
     )
-    loader = controller.scene_root.findChild(
-        QQuickItem,
-        "visualizerPresentationLoader",
-    )
-    assert visualizer_root is not None and loader is not None
+    assert visualizer_root is not None
     root_identity = id(visualizer_root)
 
-    assert (loader.x(), loader.y()) == (outer_x, outer_y)
+    assert (visualizer_root.x(), visualizer_root.y()) == (outer_x, outer_y)
     assert visualizer_root.property("presentationActive") is True
     assert visualizer_root.property("customLayoutWorkingVisible") is True
     assert render_item.presentation is presentation
@@ -1281,10 +1268,10 @@ def test_visualizer_custom_session_preserves_retained_item_and_render_identity(q
     assert resized_presentation is not None
     assert resized_presentation.uniform_visual_scale == pytest.approx(2.25)
     assert resized_presentation.viewport_extent == presentation.viewport_extent
-    assert (loader.width(), loader.height()) == pytest.approx(
+    assert (visualizer_root.width(), visualizer_root.height()) == pytest.approx(
         (outer_width * 1.5, outer_height * 1.5)
     )
-    assert id(controller.visualizer_item) == render_item_identity
+    assert id(controller.visualizer_surface.item) == render_item_identity
     assert render_item.render_identity == render_identity
 
     model.moveItem(
@@ -1294,8 +1281,8 @@ def test_visualizer_custom_session_preserves_retained_item_and_render_identity(q
         outer_x + 100.0,
         outer_y + 65.0,
     )
-    assert (loader.x(), loader.y()) == (outer_x + 80.0, outer_y + 45.0)
-    assert id(controller.visualizer_item) == render_item_identity
+    assert (visualizer_root.x(), visualizer_root.y()) == (outer_x + 80.0, outer_y + 45.0)
+    assert id(controller.visualizer_surface.item) == render_item_identity
     assert id(visualizer_root) == root_identity
     moved_presentation = render_item.presentation
     assert moved_presentation is not None
@@ -1308,15 +1295,15 @@ def test_visualizer_custom_session_preserves_retained_item_and_render_identity(q
     assert visualizer.current_enabled is True
     assert visualizer_root.property("presentationActive") is True
     assert visualizer_root.property("customLayoutWorkingVisible") is False
-    assert id(controller.visualizer_item) == render_item_identity
+    assert id(controller.visualizer_surface.item) == render_item_identity
     assert render_item.render_identity == render_identity
 
     session.restore_baseline()
     controller.refresh_custom_layout_session()
     assert visualizer.current_enabled is True
     assert visualizer_root.property("customLayoutWorkingVisible") is True
-    assert (loader.x(), loader.y()) == (outer_x, outer_y)
-    assert id(controller.visualizer_item) == render_item_identity
+    assert (visualizer_root.x(), visualizer_root.y()) == (outer_x, outer_y)
+    assert id(controller.visualizer_surface.item) == render_item_identity
     assert render_item.render_identity == render_identity
     restored_presentation = render_item.presentation
     assert restored_presentation is not None
@@ -1326,7 +1313,7 @@ def test_visualizer_custom_session_preserves_retained_item_and_render_identity(q
     controller.clear_custom_layout_session()
     assert visualizer_root.property("customLayoutWorkingVisible") is True
     assert id(visualizer_root) == root_identity
-    assert id(controller.visualizer_item) == render_item_identity
+    assert id(controller.visualizer_surface.item) == render_item_identity
 
     controller.quiesce_for_retirement()
     window.deleteLater()
@@ -1380,8 +1367,8 @@ def test_visualizer_edit_outline_and_handles_sit_on_the_drawn_card(qt_app, dpr) 
     render_identity = bridge.begin_activation(
         runtime_generation=111, engine_generation=5, activation_id=9, mode_id="spectrum",
     )
-    controller.set_visualizer_render_source(bridge, render_identity)
-    controller.apply_visualizer_presentation(presentation)
+    controller.visualizer_surface.bind_source(bridge, render_identity)
+    controller.visualizer_surface.apply_presentation(presentation)
     model = controller.bind_custom_layout_session(
         session, display_identity="display:a", display_origin=QPoint(100, 200),
     )
@@ -1394,7 +1381,7 @@ def test_visualizer_edit_outline_and_handles_sit_on_the_drawn_card(qt_app, dpr) 
         return frame, (frame.x(), frame.y(), frame.width(), frame.height())
 
     for step in range(2):
-        record = controller.visualizer_item.presentation
+        record = controller.visualizer_surface.item.presentation
         assert record is not None and record.dpr == pytest.approx(dpr)
         drawn = resolve_card_drawn_rect(record)
         # The case is off the device grid: the exact record is not where the card is drawn.
@@ -1643,8 +1630,8 @@ def test_the_visualizer_frame_reads_its_envelope_whichever_comes_first(qt_app, r
                                            mode_id="spectrum")
 
         def admit() -> None:
-            controller.set_visualizer_render_source(bridge, identity)
-            controller.apply_visualizer_presentation(presentation)
+            controller.visualizer_surface.bind_source(bridge, identity)
+            controller.visualizer_surface.apply_presentation(presentation)
 
         if root_first:
             admit()
@@ -1658,7 +1645,8 @@ def test_the_visualizer_frame_reads_its_envelope_whichever_comes_first(qt_app, r
             qt_app.processEvents()
         root = controller.scene_root.findChild(QQuickItem, "visualizerPresentationRoot")
         assert root is not None
-        assert frame.property("contentEnvelopeItem") is root
+        assert frame.property("contentEnvelopeItem") is controller._visualizer_controls
+        assert controller._visualizer_controls.property("shell") is root
         drawn = frame.property("drawnCardRect")
         assert drawn.width() > 0.0 and drawn.height() > 0.0
         controller.clear_custom_layout_session()

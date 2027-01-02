@@ -538,7 +538,7 @@ def test_display_manager_admits_exactly_one_configured_quick_visualizer_owner(
         # second request during the transition is consumed but cannot overlap.
         media_before = deepcopy(settings.widgets["media"])
         preset_admission = (
-            chosen.runtime.scene_controller._visualizer_middle_click_admission
+            chosen.runtime.scene_controller.visualizer_surface._middle_click
         )
         assert preset_admission is not None
         preset_admission._region_contains = lambda _position: True
@@ -604,7 +604,7 @@ def test_display_manager_admits_exactly_one_configured_quick_visualizer_owner(
         assert next(
             child for child in visualizer_menu["children"] if child["payload"] == "bubble"
         )["checked"] is True
-        admission = chosen.runtime.scene_controller._visualizer_double_click_admission
+        admission = chosen.runtime.scene_controller.visualizer_surface._double_click
         assert admission is not None
         admission._region_contains = lambda _position: True
         transition_now[0] = 1.0
@@ -1471,7 +1471,7 @@ def test_runtime_binds_visualizer_render_source_with_exact_identity(qt_app) -> N
         assert identity.activation_id == 7
         assert identity.mode_id == "bubble"
         # The retained scene item now owns exactly that activation identity.
-        assert runtime.scene_controller.visualizer_render_identity == identity
+        assert runtime.scene_controller.visualizer_surface.render_identity == identity
     finally:
         runtime.close_runtime()
         factory.deleteLater()

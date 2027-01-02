@@ -100,7 +100,7 @@ def stage(qt_app, tmp_path, monkeypatch, request):
 
 
 def _centre(stage):
-    x, y, w, h = stage.unit.runtime.scene_controller.visualizer_item.presentation.outer_rect
+    x, y, w, h = stage.unit.runtime.scene_controller.visualizer_surface.item.presentation.outer_rect
     return QPointF(x + w / 2, y + h / 2)
 
 
@@ -127,7 +127,7 @@ def _pose(stage):
 @pytest.mark.parametrize('stage', FREEFORM, indirect=True)
 @pytest.mark.parametrize('modifiers', [NONE, CTRL], ids=['plain', 'ctrl'])
 def test_held_left_drag_orbits_a_freeform_stage_and_saves_once(stage, modifiers):
-    assert not stage.unit.runtime.scene_controller._visualizer_root.property('cardShellEnabled')  # frameless
+    assert not stage.unit.runtime.scene_controller.visualizer_surface.shell.property('cardShellEnabled')  # frameless
     before = _pose(stage)
     _drag(stage, modifiers)
     after = _pose(stage)

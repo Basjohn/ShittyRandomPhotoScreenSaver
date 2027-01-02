@@ -1024,9 +1024,9 @@ class CustomLayoutOverlayModel(QAbstractListModel):
         )
 
     def refresh_content_envelope(self) -> None:
-        """The scene's retained Visualizer root (what ``contentEnvelopeItem`` resolves to) was created or retired after
-        this model bound: every row re-reads it once, at that edge (1C.4: a root created after Edit bound left the
-        Visualizer's frame without envelope, glyph row or drawn rect until the model reset)."""
+        """The Visualizer's card with the display's controls over it (what ``contentEnvelopeItem`` resolves to) was
+        created or retired after this model bound: every row re-reads it once, at that edge (1C.4: a card created after
+        Edit bound left the Visualizer's frame without envelope, glyph row or drawn rect until the model reset)."""
         if self._items:
             self.dataChanged.emit(self.index(0, 0), self.index(len(self._items) - 1, 0),
                                   [self._CONTENT_ENVELOPE_ITEM_ROLE])
@@ -1059,7 +1059,7 @@ class RetainedCustomLayoutOverlay:
         return model
 
     def refresh_content_envelope(self) -> None:
-        """The scene's Visualizer root appeared or went while a session is bound (1C.4): re-read the envelope."""
+        """The scene's Visualizer card appeared or went while a session is bound (1C.4): re-read the envelope."""
         model = self._model
         if model is not None:
             model.refresh_content_envelope()

@@ -105,7 +105,7 @@ class QuickCustomLayoutSceneCoordinator:
             )
         try:
             if item.model_identity == "spotify_visualizer":
-                if source.visualizer_render_identity is None:
+                if source.visualizer_surface.render_identity is None:
                     self._placement_by_key[item.source_key] = (
                         _PresentationPlacement.from_item(item)
                     )

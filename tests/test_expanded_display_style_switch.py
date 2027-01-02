@@ -67,8 +67,8 @@ def _replay(clip, *, events: dict, half: float = 0.25) -> _Run:
             scene = runtime.scene_controller
 
             def identity():
-                return (id(owner.controller), id(engine), id(scene.visualizer_item),
-                        id(scene.visualizer_item.render_identity) if scene.visualizer_item else None)
+                return (id(owner.controller), id(engine), id(scene.visualizer_surface.item),
+                        id(scene.visualizer_surface.item.render_identity) if scene.visualizer_surface.item else None)
 
             for index, feature in enumerate(clip.frames):
                 clock[0] = feature.timestamp_us / 1_000_000.0
@@ -80,7 +80,7 @@ def _replay(clip, *, events: dict, half: float = 0.25) -> _Run:
                     run.returned.append(events[index](owner))
                 assert logical_tick(controller.logical_tick_state) is not None
                 owner.sync_present()
-                drawn = scene.visualizer_item.presentation if scene.visualizer_item is not None else None
+                drawn = scene.visualizer_surface.presentation
                 run.frames.append((index, None if drawn is None else drawn.display_style,
                                    None if drawn is None else drawn.scene_fade,
                                    None if drawn is None else tuple(drawn.outer_rect),

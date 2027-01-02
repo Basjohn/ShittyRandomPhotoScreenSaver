@@ -133,7 +133,8 @@ class StartupReveal:
             opacity = self.gate(display.screen_index) * self.shown
             affected += len(display.presenter.set_startup_reveal_opacity(opacity))
             try:
-                affected += bool(display.runtime.scene_controller.set_visualizer_startup_reveal_opacity(opacity))
+                surface = display.runtime.scene_controller.visualizer_surface
+                affected += bool(surface.set_startup_reveal_opacity(opacity))
             except (RuntimeError, TypeError, ValueError):
                 logger.warning("[STARTUP_REVEAL] Failed visualizer startup gate screen=%s", display.screen_index,
                                exc_info=True)

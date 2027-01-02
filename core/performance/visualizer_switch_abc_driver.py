@@ -654,7 +654,7 @@ def install_abc_driver_if_enabled(
                 if callable(getter) and ownership is None:
                     ownership = getter(first_frame_ready=True)
                 try:
-                    item = unit._runtime.scene_controller.visualizer_item
+                    item = unit._runtime.scene_controller.visualizer_surface.item
                 except Exception:
                     item = None
                 telemetry = getattr(item, "telemetry", None)

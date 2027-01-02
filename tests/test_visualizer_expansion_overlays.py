@@ -4,7 +4,7 @@ Operator, 8 Nov: the preset's name in Title Case fading in and out gently when i
 fading in and out very gently when the track changes; the artwork with the themed border, the text white with a
 customizable font; any corner, Always Show, Media Controls and a Card as options.
 
-These bars run the production ``DisplayScene.qml`` / ``VisualizerPresentation.qml`` and ``QuickSceneController`` in the
+These bars run the production ``DisplayScene.qml`` / ``VisualizerCardControls.qml`` and ``QuickSceneController`` in the
 native core's hidden host (``tools/expanded_visualizer_evidence.HiddenDisplayHost``; no window is shown):
 
 * dormant: nothing of the overlays exists (no item, no Media subscription) unless the display-wide card is drawn,
@@ -158,7 +158,7 @@ def _expanded_card(display) -> None:
 
     ordinary = resolve_visualizer_presentation(policy=get_visualizer_presentation_policy("extruded_bubble"),
                                                display_size=(WIDTH, HEIGHT), outer_origin=(30.0, 400.0), **CHROME)
-    display.scene.apply_visualizer_presentation(
+    display.scene.visualizer_surface.apply_presentation(
         resolve_expanded_visualizer_presentation(ordinary, display_size=(WIDTH, HEIGHT)), active=True)
 
 
@@ -174,7 +174,7 @@ def _config(**overrides) -> dict:
 
 
 def _root(display):
-    return display.scene._visualizer_root
+    return display.scene._visualizer_controls
 
 
 def _layer(display):
@@ -217,7 +217,7 @@ def _draw(display, *, media=None, preset="Preset Alpha", config=None, gate_close
     scene.announce_visualizer_preset(preset, reveal=False)
     scene.set_visualizer_overlay_media_model(media)
     if gate_closed:
-        scene.set_visualizer_startup_reveal_opacity(0.0)
+        scene.visualizer_surface.set_startup_reveal_opacity(0.0)
     scene.set_visualizer_expanded_overlays_drawn(True)
     display.render()
     if fast:
@@ -228,7 +228,7 @@ def _draw(display, *, media=None, preset="Preset Alpha", config=None, gate_close
 
 
 def _open(display) -> None:
-    display.scene.set_visualizer_startup_reveal_opacity(1.0)
+    display.scene.visualizer_surface.set_startup_reveal_opacity(1.0)
 
 
 def _rect(item, root) -> QRectF:
@@ -1527,7 +1527,7 @@ def test_the_overlays_sit_below_the_cards_controls_the_osd_lane_and_the_menu(dis
         control = root.findChild(QQuickItem, name)
         assert control.parentItem().parentItem() is row, name          # each in its own slot of the row
     scene_root = display.scene.scene_root
-    visualizer_lane = scene_root.findChild(QQuickItem, "visualizerPresentationLoader")
+    visualizer_lane = scene_root.findChild(QQuickItem, "visualizerPlace")
     osd_lane = scene_root.findChild(QQuickItem, "systemAudioOSDForegroundHost")
     assert osd_lane.parentItem() is visualizer_lane.parentItem() and osd_lane.z() > visualizer_lane.z()
     # Only the Media Controls take input: no text or artwork handler can swallow the card's own gestures.
@@ -1642,7 +1642,7 @@ def test_the_song_is_never_smaller_than_the_artist_and_the_block_stays_in_its_ha
         config = {**_config(now_playing={"always_show": True, "scale": scale}), "fontSize": font}
         _draw(display, media=media, config=config, gate_closed=False)
         _settle(display, lambda: _shown(display, "expandedOverlayNowPlaying"))
-        root = display.scene._visualizer_root
+        root = display.scene._visualizer_controls
         slot = _slot(display, "expandedOverlayNowPlaying")
         song, artist = (_slot(display, "expandedOverlay" + name) for name in ("Title", "Artist"))
         # What each line is drawn at: a halo is handed the fitted size.
@@ -1988,7 +1988,7 @@ def test_the_owner_flips_the_overlays_at_the_fade_through_midpoint(qt_app):
     def recording(self, drawn):
         if bool(drawn) == self.visualizer_expanded_overlays_drawn:
             return                                              # said again, nothing changes
-        presentation = self.visualizer_item.presentation
+        presentation = self.visualizer_surface.presentation
         edges.append((bool(drawn), tuple(presentation.outer_rect), float(presentation.scene_fade)))
         original(self, drawn)
 

@@ -3,6 +3,8 @@ from types import SimpleNamespace
 
 import pytest
 
+from tests._display_manager_doubles import visualizer_surface_double
+
 
 @pytest.mark.parametrize('refused',[False,True])
 def test_live_cost_sets_explicit_view_before_first_session_input(monkeypatch,refused):
@@ -88,10 +90,12 @@ def test_expanded_style_diagnostic_replaces_canonical_fact_before_input(monkeypa
     class Host:
         def __init__(self,*_,**__):
             self.scene=SimpleNamespace(
-                _visualizer_root=SimpleNamespace(property=lambda _:0.),_expanded_overlay_stage=lambda:None,
-                set_visualizer_render_source=lambda *_:None,set_visualizer_expanded_overlay_config=lambda *_:None,
+                _visualizer_controls=SimpleNamespace(property=lambda _:0.),
+                _expanded_overlay_stage=lambda:None,
+                set_visualizer_expanded_overlay_config=lambda *_:None,
                 announce_visualizer_preset=lambda *_,**__:None,set_visualizer_expanded_overlays_drawn=lambda *_:None,
-                apply_visualizer_presentation=lambda *_,**__:None,request_visualizer_present=lambda:None)
+                visualizer_surface=visualizer_surface_double(bind_source=lambda *_:None,
+                    apply_presentation=lambda *_,**__:None,request_present=lambda:None))
         def render(self):pass
         def read(self):return np.zeros((2,2,4),dtype=np.uint8)
         def close(self):pass
@@ -145,9 +149,10 @@ def test_standalone_expanded_diagnostic_updates_motion_on_actual_route_edges(mon
     class Host:
         def __init__(self,*_,**__):
             self.pixels=(1800,1200)
-            self.scene=SimpleNamespace(visualizer_item=SimpleNamespace(presentation=None,native_route=None),
-                set_visualizer_render_source=lambda *_:None,request_visualizer_present=lambda:None)
-            self.scene.apply_visualizer_presentation=lambda record,**_:setattr(self.scene.visualizer_item,'presentation',record)
+            item=SimpleNamespace(presentation=None,native_route=None)
+            self.scene=SimpleNamespace(visualizer_surface=visualizer_surface_double(item=item,
+                bind_source=lambda *_:None,request_present=lambda:None,
+                apply_presentation=lambda record,**_:setattr(item,'presentation',record)))
         def render(self):pass
         def read(self):return np.zeros((2,2,4),dtype=np.uint8)
         def close(self):pass
