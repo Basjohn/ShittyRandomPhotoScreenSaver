@@ -42,7 +42,7 @@ def apply_card_chrome(scene: Any, widgets: Mapping[str, Any], shadow_values: Map
         baseline_material, opacity_adjust, get_active_widget_theme().value("context.menu.guard")))
     # The Visualizer has independent frame chrome: share the ordinary widget border choice while leaving its foreground
     # pixels above the card face.
-    answers.append(scene.apply_visualizer_surface_material(
+    answers.append(scene.visualizer_surface.set_material(
         baseline_material, opacity_adjust,
         theme_surface_mode(resolve_border_surface_mode(widgets), "card.border.material"),
         drawn_opacity_adjust(widgets, "border_surface"),

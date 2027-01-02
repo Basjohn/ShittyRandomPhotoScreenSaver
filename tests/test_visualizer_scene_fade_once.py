@@ -111,7 +111,7 @@ def test_the_content_host_carries_no_scene_opacity_and_the_item_is_handed_it(qt_
     presentation = resolve_presentation(policy=get_visualizer_presentation_policy("spectrum"),
                                         display_size=(1920.0, 1080.0), outer_origin=(207.0, 310.0),
                                         uniform_visual_scale=1.5, scene_fade=0.75)
-    controller.apply_visualizer_presentation(presentation)
+    controller.visualizer_surface.apply_presentation(presentation)
     root = controller.visualizer_surface.shell
     item = controller.visualizer_surface.item
     host = root.findChild(QQuickItem, "visualizerContentHost")
@@ -139,9 +139,9 @@ def test_the_content_host_carries_no_scene_opacity_and_the_item_is_handed_it(qt_
     shadow = controller._scene_root.findChild(QQuickItem, "visualizerCardShadowUnderlay")
     assert float(shadow.opacity()) == pytest.approx(scene)
     # The startup reveal gate multiplies it, and the item follows.
-    assert controller.set_visualizer_startup_reveal_opacity(0.5)
+    assert controller.visualizer_surface.set_startup_reveal_opacity(0.5)
     assert float(root.property("sceneOpacity")) == pytest.approx(0.375)
     assert item.scene_opacity == float(root.property("sceneOpacity"))
     assert _effective_opacity(host) == 1.0
-    controller.set_visualizer_startup_reveal_opacity(1.0)
+    controller.visualizer_surface.set_startup_reveal_opacity(1.0)
     assert item.scene_opacity == pytest.approx(0.75)

@@ -65,7 +65,7 @@ def surface_over(shell: Any = None, item: Any = None, *, window: Any = None, **l
 
     from rendering.quick.visualizer.surface import VisualizerSurface
 
-    names = ("shell_changed", "placed", "presented", "material_wanted")
+    names = ("shell_changed", "placed", "presented", "material_wanted", "left")
     surface = VisualizerSurface(window=window or SimpleNamespace(devicePixelRatio=lambda: 1.0), parent_item=None,
                                 engine=None, **{name: listeners.get(name, lambda *_told: None) for name in names})
     surface._shell, surface._item = shell, item

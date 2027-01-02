@@ -370,7 +370,7 @@ def _draw_on(screen, card, config, preset, media) -> None:
     ordinary = resolve_visualizer_presentation(policy=get_visualizer_presentation_policy("extruded_bubble"),
                                                display_size=screen.logical, outer_origin=(30.0, 400.0), **CHROME)
     scene = screen.scene
-    scene.apply_visualizer_presentation(
+    scene.visualizer_surface.apply_presentation(
         resolve_expanded_visualizer_presentation(ordinary, display_size=screen.logical), active=True)
     scene.set_visualizer_expanded_overlay_config(config)
     scene.announce_visualizer_preset(preset, reveal=False)

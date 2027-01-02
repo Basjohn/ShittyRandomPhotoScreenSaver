@@ -63,7 +63,7 @@ def _show(host, record) -> None:
     value = canonical_fullscreen_overlays()
     value["preset"].update(offset_x=OFFSET[0], offset_y=OFFSET[1], corner="top_left", card=True, always_show=True)
     scene = host.scene
-    scene.apply_visualizer_presentation(record, active=True)
+    scene.visualizer_surface.apply_presentation(record, active=True)
     scene.set_visualizer_expanded_overlay_config(resolve_expanded_overlay_config({"fullscreen_overlays": value}))
     scene.announce_visualizer_preset("Test Preset", reveal=True)
     scene.set_visualizer_expanded_overlays_drawn(True)
@@ -164,7 +164,7 @@ def test_a_style_leaves_nothing_that_changes_another_displays_pixels(qt_app, nat
     def neighbour_frame():
         neighbour = _display()
         try:
-            neighbour.scene.apply_visualizer_presentation(ordinary, active=True)
+            neighbour.scene.visualizer_surface.apply_presentation(ordinary, active=True)
             neighbour.render()
             return neighbour.read()
         finally:
@@ -209,7 +209,7 @@ def test_now_playing_borderless_has_no_feather_but_other_shadows_remain(
         chrome["border_color"] = (230, 234, 240, 0)
     _ordinary, record = _records("default", card=chrome)
     scene = host.scene
-    scene.apply_visualizer_presentation(record, active=True)
+    scene.visualizer_surface.apply_presentation(record, active=True)
     value = canonical_fullscreen_overlays()
     key = "now_playing" if overlay == "NowPlaying" else "preset"
     value[key].update(card=True, always_show=True, corner="top_left", scale=1.13)
@@ -269,7 +269,7 @@ def test_now_playing_keeps_the_bordered_widget_chrome_over_a_frameless_mode(host
     assert theme_width > 0.0                                                      # the bordered theme
     _ordinary, record = _records(style, card=dict(CARD, border_width=theme_width), mode=mode)
     scene = host.scene
-    scene.apply_visualizer_presentation(record, active=True)
+    scene.visualizer_surface.apply_presentation(record, active=True)
     value = canonical_fullscreen_overlays()
     value["now_playing"].update(card=True, always_show=True, corner="bottom_left")
     scene.set_visualizer_expanded_overlay_config(resolve_expanded_overlay_config({"fullscreen_overlays": value}))

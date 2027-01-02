@@ -318,10 +318,9 @@ owner lets go of its host. Only then the unit drops what the item still draws (`
 
 **What the panel's builder still has to do**, and why it is not built here: nobody would use it yet.
 
-- `hop` between a display and the panel. The interface has no name for it: `set_host` moves what the owner is told, and
-  the source, the history it holds and the input are moved by `QuickSceneController.transfer_visualizer_to`, which only
-  another display's scene can receive. The record that travels (`VisualizerSceneTransfer`) names no display, so its two
-  halves, give and take, need public names on the host, no new drawing.
+- `hop` between a display and the panel. `set_host` moves what the owner is told; the source, the history it holds and
+  the input are moved by `VisualizerSurface.hand_to`, from any surface to any other (2 January). What is open is who
+  calls the two for a panel, as Edit's owner does for two displays.
 - The item before its first frame. `visualizer_item` raises until the first source is bound or the first record
   applied (or a move warmed). On the engine worker the source is bound only when its session has answered, so there it
   is the first record that makes it. Whoever asks earlier gets the error, `ordinary_presentation` included, which

@@ -95,7 +95,7 @@ def card(qt_app, tmp_path, monkeypatch):
 
 
 def point(card):
-    presentation = card.scene.visualizer_item.presentation
+    presentation = card.scene.visualizer_surface.item.presentation
     x, y, w, h = presentation.outer_rect
     return QPointF(x + w / 2, y + h / 2)
 
@@ -136,7 +136,7 @@ def test_a_native_pan_never_changes_card_layout(card, editing):
     if editing:
         assert card.layout.start()
     baseline = deepcopy(card.settings.get_widgets_map())
-    presentation = card.scene.visualizer_item.presentation
+    presentation = card.scene.visualizer_surface.item.presentation
     viewport = deepcopy(card.visualizer.controller.committed_viewport_extent)
     # TEST INPUT: the committed 480x210 stage is intentionally unlike its 160x90 viewport. Since
     # 7ef02b38 framed 3D modes share the planar presentation, which resolves that saved stage at
@@ -162,7 +162,7 @@ def test_a_native_pan_never_changes_card_layout(card, editing):
     assert len(card.writes) == 1
     live = pose(card)
     assert {key: card.settings.get('widgets.spotify_visualizer')[key] for key in live} == pytest.approx(live)
-    assert card.scene.visualizer_item.presentation == presentation
+    assert card.scene.visualizer_surface.item.presentation == presentation
     assert card.visualizer.controller.committed_viewport_extent == viewport
     after = card.settings.get_widgets_map()
     for key, value in baseline.items():
@@ -192,7 +192,7 @@ def test_a_native_pan_never_changes_card_layout(card, editing):
     drag(card, p, QPointF(12., 0.))
     assert 0. < pose(card)['shockwave_grid_scene_pan_x'] - live['shockwave_grid_scene_pan_x'] < .1
     assert len(card.writes) == 2
-    assert card.scene.visualizer_item.presentation == presentation
+    assert card.scene.visualizer_surface.item.presentation == presentation
 
 
 def test_hit_test_and_closed_input_reject_scene_changes(card):
@@ -302,7 +302,7 @@ def _envelope_limit(scale, pan_x, pan_y):
 
 def test_internal_transform_uses_spec_limits_without_changing_frame(card):
     from widgets.spotify_visualizer.config_applier import presentation_setting_range
-    presentation = card.scene.visualizer_item.presentation
+    presentation = card.scene.visualizer_surface.item.presentation
     before = pose(card)['shockwave_grid_scene_pan_y']
     p = point(card)
     mouse(card, QEvent.Type.MouseButtonPress, p, Qt.MouseButton.RightButton)
@@ -316,7 +316,7 @@ def test_internal_transform_uses_spec_limits_without_changing_frame(card):
     from tests._scene_pose import put_scene
     put_scene(card.visualizer.controller.presentation_state, MODE, {'shockwave_grid_scene_scale': 1e6})
     assert pose(card)['shockwave_grid_scene_scale'] == presentation_setting_range('shockwave_grid_scene_scale')[1]
-    assert card.scene.visualizer_item.presentation == presentation
+    assert card.scene.visualizer_surface.item.presentation == presentation
 
 
 def test_native_pan_can_frame_sky_at_the_reported_zoom_and_persist_within_limits(card):
@@ -324,7 +324,7 @@ def test_native_pan_can_frame_sky_at_the_reported_zoom_and_persist_within_limits
     host=card.visualizer.controller.presentation_state
     put_scene(host,MODE,{'shockwave_grid_scene_scale':1.90333,
                                          'shockwave_grid_scene_pan_y':.0774006})
-    outer=card.scene.visualizer_item.presentation
+    outer=card.scene.visualizer_surface.item.presentation
     p=point(card)
     mouse(card,QEvent.Type.MouseButtonPress,p,Qt.MouseButton.RightButton)
     mouse(card,QEvent.Type.MouseMove,p+QPointF(0.,10000.),Qt.MouseButton.RightButton)
@@ -334,5 +334,5 @@ def test_native_pan_can_frame_sky_at_the_reported_zoom_and_persist_within_limits
     assert upper > .0774006  # looking up toward the sky is admitted at this zoom
     assert live['shockwave_grid_scene_pan_y']==pytest.approx(upper)
     assert card.settings.get('widgets.spotify_visualizer')['shockwave_grid_scene_pan_y']==pytest.approx(upper)
-    assert card.scene.visualizer_item.presentation==outer
+    assert card.scene.visualizer_surface.item.presentation==outer
     assert len(card.writes)==1

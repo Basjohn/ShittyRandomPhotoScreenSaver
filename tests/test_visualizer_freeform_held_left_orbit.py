@@ -100,7 +100,7 @@ def stage(qt_app, tmp_path, monkeypatch, request):
 
 
 def _centre(stage):
-    x, y, w, h = stage.unit.runtime.scene_controller.visualizer_item.presentation.outer_rect
+    x, y, w, h = stage.unit.runtime.scene_controller.visualizer_surface.item.presentation.outer_rect
     return QPointF(x + w / 2, y + h / 2)
 
 

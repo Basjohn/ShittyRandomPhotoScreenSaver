@@ -29,7 +29,7 @@ def test_the_surface_asks_for_nothing_of_a_display():
 
 
 class _BareHost:
-    """A plain item in the core's hidden window, a QML engine and four listeners: all that a second host has."""
+    """A plain item in the core's hidden window, a QML engine and five listeners: all that a second host has."""
 
     def __init__(self) -> None:
         from PySide6.QtQml import QQmlEngine
@@ -51,7 +51,7 @@ class _BareHost:
         self.surface = VisualizerSurface(
             window=self.window, parent_item=self.place, engine=self.engine,
             shell_changed=self.shell_changed, placed=self.placed, presented=self.presented,
-            material_wanted=self.material_wanted)
+            material_wanted=self.material_wanted, left=self.left)
 
     def shell_changed(self, shell) -> None:
         self.told.append("gone" if shell is None else "made")
@@ -64,6 +64,9 @@ class _BareHost:
 
     def material_wanted(self) -> None:
         self.told.append("material")
+
+    def left(self) -> None:
+        self.told.append("left")
 
     def frames(self, count: int = 1) -> None:
         from PySide6.QtWidgets import QApplication
@@ -224,7 +227,7 @@ def test_an_ended_surface_holds_none_of_its_host(qt_app):
 
     host = Host()
     surface = surface_over(shell_changed=host.hears, placed=host.hears, presented=host.hears,
-                           material_wanted=host.hears)
+                           material_wanted=host.hears, left=host.hears)
     surface.admit_input(double_click=host, middle_click=host, volume_wheel=host.hears)
     surface.bind_view(framed_view_sink=host.hears, motion_span_sink=host.hears)
     gone = weakref.ref(host)
@@ -262,3 +265,81 @@ def test_what_one_surface_gives_another_shows_in_its_own_pixels(qt_app):
     assert other.presentation == replace(record, dpr=2.0)
     with pytest.raises(RuntimeError):
         other.take(given)                                                # it has one already
+
+
+def _given_to(other, **listeners):
+    """A surface with a running Visualizer, and that Visualizer's identity; ``other``: where a test moves it."""
+    from rendering.quick.visualizer.item import VisualizerRenderItem
+    from tests._visualizer_surface_doubles import RecordingShell, surface_over
+    from widgets.spotify_visualizer.render_bridge import VisualizerSnapshotBridge
+
+    one = surface_over(RecordingShell(), VisualizerRenderItem(), **listeners)
+    bridge = VisualizerSnapshotBridge()
+    identity = bridge.begin_activation(runtime_generation=0, engine_generation=0, activation_id=0, mode_id="spectrum")
+    one.bind_source(bridge, identity)
+    one.apply_presentation(_record(300.0, 200.0))
+    one.admit_input(double_click=other, middle_click=None, volume_wheel=None)
+    return one, identity
+
+
+@pytest.mark.parametrize("refuses", [False, True], ids=["taken", "refused"])
+def test_a_visualizer_that_is_refused_is_where_it_was(qt_app, refuses):
+    """``hand_to``: it is never in both places and never in none."""
+    from rendering.quick.visualizer.item import VisualizerRenderItem
+    from tests._visualizer_surface_doubles import RecordingShell, surface_over
+
+    other = surface_over(RecordingShell(), VisualizerRenderItem())
+    told: list[str] = []
+    one, identity = _given_to(other, left=lambda: told.append("left"), placed=lambda _record: told.append("placed"))
+    record = one.presentation
+    told.clear()
+    if refuses:
+        other.quiesce()                                                  # its window is closing
+        with pytest.raises(RuntimeError, match="closed"):
+            one.hand_to(other)
+        assert (one.render_identity, one.presentation, one.active, one._double_click) == (identity, record, True, other)
+        assert other.render_identity is None
+        assert told == ["left", "placed"]                                # the host forgot its record, and has it again
+    else:
+        assert one.hand_to(other) == identity
+        assert (one.render_identity, one.active, one._double_click) == (None, False, None)
+        assert (other.render_identity, other.active, other._double_click) == (identity, True, other)
+        assert told == ["left"]
+
+
+def test_one_that_nobody_owns_goes_once_and_its_host_hears_of_it(qt_app):
+    told: list[str] = []
+    one, identity = _given_to(None, left=lambda: told.append("left"))
+    heard: list[object] = []
+    one.bind_view(framed_view_sink=heard.append, motion_span_sink=heard.append)
+    heard.clear()
+    assert one.discard() == identity and told == ["left"]
+    assert one.discard() is None and told == ["left"]                    # there was nothing left
+    one.place(_record(200.0, 100.0), active=False)
+    assert heard == [] and one._double_click is None                     # and nobody is told of what stands here
+
+
+def test_a_closed_surface_says_that_it_takes_no_material(qt_app):
+    from tests._visualizer_surface_doubles import RecordingShell, surface_over
+
+    surface = surface_over(RecordingShell())
+    assert surface.set_material("glass") is True and surface.set_material("glass") is True
+    surface.quiesce()
+    assert surface.set_material("normal") is False and surface.materials == {"glass"}
+
+
+def test_a_display_passes_nothing_on_to_its_surface():
+    """Who wants something of the surface asks it. A method of the scene's controller that only hands a call on would be
+    a second name for one thing, and only a display would have it."""
+    tree = ast.parse((ROOT / "rendering/quick/scene_controller.py").read_text(encoding="utf-8"))
+    controller = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "QuickSceneController")
+
+    def passes_on(method: ast.FunctionDef) -> bool:
+        body = [step for step in method.body if not (isinstance(step, ast.Expr) and isinstance(step.value, ast.Constant))]
+        if len(body) != 1 or not isinstance(body[0], (ast.Expr, ast.Return)) or body[0].value is None:
+            return False
+        said = body[0].value
+        target = said.func if isinstance(said, ast.Call) else said
+        return isinstance(target, ast.Attribute) and ast.unparse(target.value) == "self._visualizer_surface"
+
+    assert [node.name for node in controller.body if isinstance(node, ast.FunctionDef) and passes_on(node)] == []

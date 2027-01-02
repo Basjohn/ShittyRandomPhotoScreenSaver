@@ -650,7 +650,6 @@ Item { x:20; y:20; width:300; height:200; property int taps:0
     other.setZ(z)
     scene = SimpleNamespace(_visualizer_surface=surface_over(card.card), _custom_layout_session=None,
         _ordinary_widget_host=SimpleNamespace(diagnostic_widget_at=lambda p: SimpleNamespace(item=other)))
-    scene.visualizer_contains_scene_position = lambda p: QuickSceneController.visualizer_contains_scene_position(scene,p)
     card.window.bind_plain_orbit_target(lambda p: QuickSceneController._plain_orbit_target_at(scene,p),
         grabber_blocks=lambda grabber,root: QuickSceneController._plain_orbit_grabber_blocks(scene,grabber,root))
     _press(card)
@@ -683,7 +682,6 @@ Item { x:20; y:20; width:300; height:200; z:-1
     lower.setParentItem(card.window.contentItem())
     scene = SimpleNamespace(_visualizer_surface=surface_over(card.card), _custom_layout_session=None,
         _ordinary_widget_host=SimpleNamespace(diagnostic_widget_at=lambda p: SimpleNamespace(item=lower)))
-    scene.visualizer_contains_scene_position = lambda p: QuickSceneController.visualizer_contains_scene_position(scene, p)
     card.window.bind_plain_orbit_target(lambda p: QuickSceneController._plain_orbit_target_at(scene, p),
         grabber_blocks=lambda grabber, root: QuickSceneController._plain_orbit_grabber_blocks(scene, grabber, root))
 
@@ -711,7 +709,6 @@ def test_retained_ordinary_overlap_uses_actual_parent_stacking(orbit_card):
     other.setHeight(200)
     scene = SimpleNamespace(_visualizer_surface=surface_over(card), _custom_layout_session=None,
         _ordinary_widget_host=SimpleNamespace(diagnostic_widget_at=lambda p: SimpleNamespace(item=other)))
-    scene.visualizer_contains_scene_position = lambda p: QuickSceneController.visualizer_contains_scene_position(scene, p)
     hit = lambda: QuickSceneController._plain_orbit_target_at(scene, QPointF(200, 130))
     other.setZ(1.)
     assert hit() is None
@@ -727,7 +724,7 @@ def test_retained_ordinary_overlap_uses_actual_parent_stacking(orbit_card):
 def test_actual_framed_camera_route_keeps_layout_and_persists_once(production_card, monkeypatch):
     from tests.test_framed_scene_input import point, mouse, pose, NONE
     card = production_card
-    presentation = card.scene.visualizer_item.presentation
+    presentation = card.scene.visualizer_surface.item.presentation
     acquired = []
     class Capture:
         # Record only: an assertion raised inside native gesture delivery leaves the
@@ -748,7 +745,7 @@ def test_actual_framed_camera_route_keeps_layout_and_persists_once(production_ca
     # presentation, so the fixture's 480x210 stage presents at its 160x90 world's aspect.
     assert acquired == [tuple(round(v) for v in presentation.outer_rect[2:])]
     assert len(card.writes) == 1
-    assert card.scene.visualizer_item.presentation == presentation
+    assert card.scene.visualizer_surface.item.presentation == presentation
     assert {key: card.settings.get('widgets.spotify_visualizer')[key] for key in pose(card)} == pytest.approx(pose(card))
 
 

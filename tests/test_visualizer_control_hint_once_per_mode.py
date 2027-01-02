@@ -36,7 +36,7 @@ def _card(display, mode: str) -> None:
     presentation = resolve_visualizer_presentation(
         policy=get_visualizer_presentation_policy(mode), display_size=(WIDTH, HEIGHT), outer_origin=(120.0, 160.0),
         **CHROME)
-    display.scene.apply_visualizer_presentation(presentation, active=True)
+    display.scene.visualizer_surface.apply_presentation(presentation, active=True)
 
 
 def _admit(display, mode: str, shown_modes: set[str]) -> None:

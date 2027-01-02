@@ -741,9 +741,9 @@ def test_negative_control_without_the_clear_the_renewed_bridge_binds_under_the_r
     """Without the clear the item goes from the retired bridge to the renewed one with no unbind between, under the
     same identity (the renewal's same mode on a fresh engine starts its ids where the last one did): the route would
     keep the retired frame (``test_control_an_uncleared_source_keeps_the_retired_activations_frame_...``)."""
-    from rendering.quick.scene_controller import QuickSceneController
+    from rendering.quick.runtime import QuickDisplayRuntime
 
-    monkeypatch.setattr(QuickSceneController, "discard_unowned_visualizer_admission", lambda self: None)
+    monkeypatch.setattr(QuickDisplayRuntime, "discard_unowned_visualizer_admission", lambda self: None)
     seam, _old_bridge, old_identity, new_bridge = _renewed_through_the_seam(real_owner_rig, "spectrum")
     assert not [i for i, (bridge, identity) in enumerate(seam.syncs) if bridge is None and identity is None]
     first = next(identity for bridge, identity in seam.syncs if bridge is new_bridge)

@@ -15,7 +15,8 @@ from core.settings.visualizer_mode_registry import VISUALIZER_MODE_IDS, resolve_
 
 from engine.display_manager import DisplayManager
 from tests._display_manager_doubles import WidgetsStore as _Settings
-from tests._display_manager_doubles import bare_display_manager, display_runtime_double, display_unit_double
+from tests._display_manager_doubles import (bare_display_manager, display_runtime_double, display_unit_double,
+                                            visualizer_surface_double)
 from rendering.custom_layout_contract import (
     get_screen_layout_entries_for_screen,
     get_widget_layout_variant_payload,
@@ -146,10 +147,10 @@ def test_first_edit_entry_preserves_visible_visualizer_origin(qt_app):
         visualizer.bind(engine_generation=3, activation_id=5)
         visualizer.place.apply_presentation(visualizer.place.resolve_ordinary_presentation())
         visualizer.start(interval_s=10.)
-        before = unit.runtime.scene_controller.visualizer_item.presentation.outer_rect
+        before = unit.runtime.scene_controller.visualizer_surface.item.presentation.outer_rect
         assert before[:2] == authored_origin
         assert manager.layout_edit.start()
-        after = unit.runtime.scene_controller.visualizer_item.presentation.outer_rect
+        after = unit.runtime.scene_controller.visualizer_surface.item.presentation.outer_rect
         assert after == before
         entry = next(item for item in layout.session.items() if item.model_identity == "spotify_visualizer")
         screen = unit.runtime.window.bound_screen.geometry()
@@ -1224,14 +1225,14 @@ def test_live_visualizer_session_save_preserves_visible_projection_and_identity(
         # assertions below already tolerate. Cancel then returns to this true
         # baseline exactly, which the post-start transient would not.
         baseline_outer_rect = tuple(
-            unit.runtime.scene_controller.visualizer_item.presentation.outer_rect
+            unit.runtime.scene_controller.visualizer_surface.item.presentation.outer_rect
         )
 
         assert layout.start() is True
         session = layout.session
         assert session is not None
         item = next(entry for entry in session.items() if entry.model_identity == "spotify_visualizer")
-        before = unit.runtime.scene_controller.visualizer_item.presentation
+        before = unit.runtime.scene_controller.visualizer_surface.item.presentation
         assert before is not None
         def resize_live(handle: str) -> None:
             nonlocal last_revision
@@ -1269,7 +1270,7 @@ def test_live_visualizer_session_save_preserves_visible_projection_and_identity(
             assert visualizer.sync_present() is True
             assert layout.update_resize(item, handle, cursor, True)
             session.notify_item_changed(item)
-            visible = unit.runtime.scene_controller.visualizer_item.presentation
+            visible = unit.runtime.scene_controller.visualizer_surface.item.presentation
             assert visible is not None
             assert visible.viewport_extent == item.current_viewport_extent
             working_rect = item.current_global_rect
@@ -1298,14 +1299,14 @@ def test_live_visualizer_session_save_preserves_visible_projection_and_identity(
         assert layout.resize_wheel(item, 120)
         assert item.current_viewport_extent == extent_before_wheel
         session.notify_item_changed(item)
-        working = unit.runtime.scene_controller.visualizer_item.presentation
+        working = unit.runtime.scene_controller.visualizer_surface.item.presentation
         assert working is not None
         # Cancel must discard the working world even after edit-time normal
         # publications, then the same running owner returns to its baseline.
         assert layout.cancel() is True
         assert tick_pipeline.logical_tick(state) is not None
         assert visualizer.sync_present() is True
-        restored = unit.runtime.scene_controller.visualizer_item.presentation
+        restored = unit.runtime.scene_controller.visualizer_surface.item.presentation
         assert restored is not None
         assert restored.viewport_extent == initial_extent
         assert restored.outer_rect == pytest.approx(baseline_outer_rect)
@@ -1319,18 +1320,18 @@ def test_live_visualizer_session_save_preserves_visible_projection_and_identity(
         assert layout.resize_wheel(item, 120)
         assert item.current_viewport_extent == extent_before_wheel
         session.notify_item_changed(item)
-        working = unit.runtime.scene_controller.visualizer_item.presentation
+        working = unit.runtime.scene_controller.visualizer_surface.item.presentation
         assert working is not None
         assert layout.save() is True
         assert visualizer.render_identity is identity
         assert visualizer.controller.peek_logical_mode_state(mode_id) is old_state
-        assert unit.runtime.scene_controller.visualizer_item.presentation is not None
+        assert unit.runtime.scene_controller.visualizer_surface.item.presentation is not None
         assert visualizer.controller.committed_viewport_extent == working.viewport_extent
         # The next ordinary frame resolves the exact retained floating footprint,
         # not the independently rounded edit QRect or a second display fit.
         assert tick_pipeline.logical_tick(state) is not None
         assert visualizer.sync_present() is True
-        normal = unit.runtime.scene_controller.visualizer_item.presentation
+        normal = unit.runtime.scene_controller.visualizer_surface.item.presentation
         assert normal is not None
         assert normal.outer_rect == pytest.approx(working.outer_rect)
         assert normal.viewport_extent == working.viewport_extent
@@ -1542,13 +1543,14 @@ def test_custom_layout_visualizer_display_transaction_moves_scene_and_manager_ed
     class _Scene:
         def __init__(self) -> None:
             self.transfers = []
-
-        def transfer_visualizer_to(self, target) -> None:
-            self.transfers.append(target)
+            self.visualizer_surface = visualizer_surface_double(hand_to=self.transfers.append)
 
     class _Runtime:
         def __init__(self, scene) -> None:
             self.scene_controller = scene
+
+        def discard_unowned_visualizer_admission(self) -> None:
+            """The target's card draws nobody's Visualizer."""
 
     class _Unit:
         def __init__(self, scene, visualizer_owner=None) -> None:
@@ -1596,7 +1598,7 @@ def test_custom_layout_visualizer_display_transaction_moves_scene_and_manager_ed
 
     layout._transfer_visualizer_display_transaction(source_scene, target_scene)
 
-    assert source_scene.transfers == [target_scene]
+    assert source_scene.transfers == [target_scene.visualizer_surface]
     assert target_scene.transfers == []
     assert transfers == [target_unit]
     assert current["unit"] is target_unit
@@ -1606,13 +1608,14 @@ def test_custom_layout_visualizer_display_transaction_rolls_scene_back_on_lifecy
     class _Scene:
         def __init__(self) -> None:
             self.transfers = []
-
-        def transfer_visualizer_to(self, target) -> None:
-            self.transfers.append(target)
+            self.visualizer_surface = visualizer_surface_double(hand_to=self.transfers.append)
 
     class _Runtime:
         def __init__(self, scene) -> None:
             self.scene_controller = scene
+
+        def discard_unowned_visualizer_admission(self) -> None:
+            """The target's card draws nobody's Visualizer."""
 
     class _Unit:
         def __init__(self, scene, visualizer_owner=None) -> None:
@@ -1646,8 +1649,8 @@ def test_custom_layout_visualizer_display_transaction_rolls_scene_back_on_lifecy
     with pytest.raises(RuntimeError, match="manager transfer failed"):
         layout._transfer_visualizer_display_transaction(source_scene, target_scene)
 
-    assert source_scene.transfers == [target_scene]
-    assert target_scene.transfers == [source_scene]
+    assert source_scene.transfers == [target_scene.visualizer_surface]
+    assert target_scene.transfers == [source_scene.visualizer_surface]
 
 
 # The display move's tests (plan 1B.12) run on the real Visualizer owner and its real live commit in

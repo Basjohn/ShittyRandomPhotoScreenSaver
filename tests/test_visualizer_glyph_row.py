@@ -63,7 +63,7 @@ def _ordinary(display, *, mode: str = "spectrum", extent: tuple[float, float] | 
     presentation = resolve_visualizer_presentation(
         policy=get_visualizer_presentation_policy(mode), display_size=(WIDTH, HEIGHT), outer_origin=(120.0, 260.0),
         viewport_extent=extent, **CHROME)
-    display.scene.apply_visualizer_presentation(presentation, active=True)
+    display.scene.visualizer_surface.apply_presentation(presentation, active=True)
     return presentation
 
 

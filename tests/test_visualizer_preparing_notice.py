@@ -177,7 +177,7 @@ def _stand(display, mode="extruded_bubble", size=(420.0, 280.0)) -> QQuickItem:
     from core.settings.visualizer_mode_registry import get_visualizer_presentation_policy
     from widgets.spotify_visualizer.presentation_geometry import resolve_visualizer_presentation
 
-    display.scene.apply_visualizer_presentation(resolve_visualizer_presentation(
+    display.scene.visualizer_surface.apply_presentation(resolve_visualizer_presentation(
         policy=get_visualizer_presentation_policy(mode), display_size=(WIDTH, HEIGHT), outer_origin=(30.0, 30.0),
         committed_outer_size=size, viewport_extent=size, **CHROME), active=True)
     return display.scene.visualizer_surface.shell
@@ -204,12 +204,12 @@ def test_the_line_and_the_bar_fade_in_and_out_and_leave_nothing_behind(display):
     root = _stand(display)
     display.render()
     assert _notice(root) is None
-    display.scene.show_visualizer_preparation("Night Water", 0.5)
+    display.scene.visualizer_surface.show_preparation("Night Water", 0.5)
     way_in = _until(display, root, lambda value: value >= 1.0)
     assert any(0.0 < value < 1.0 for value in way_in) and way_in == sorted(way_in)
     notice = _notice(root)
     assert notice.findChild(QQuickItem, "visualizerPreparingText").property("text") == "Preparing Night Water"
-    display.scene.show_visualizer_preparation("", 0.0)
+    display.scene.visualizer_surface.show_preparation("", 0.0)
     way_out = _until(display, root, lambda value: value <= 0.0)
     assert any(0.0 < value < 1.0 for value in way_out) and way_out == sorted(way_out, reverse=True)
     display.render()
@@ -219,9 +219,9 @@ def test_the_line_and_the_bar_fade_in_and_out_and_leave_nothing_behind(display):
 @pytest.mark.qt
 def test_a_visualizer_that_comes_during_the_fade_in_turns_it_round_where_it_stands(display):
     root = _stand(display)
-    display.scene.show_visualizer_preparation("Night Water", 0.0)
+    display.scene.visualizer_surface.show_preparation("Night Water", 0.0)
     top = _until(display, root, lambda value: value > 0.2)[-1]
-    display.scene.show_visualizer_preparation("", 0.0)
+    display.scene.visualizer_surface.show_preparation("", 0.0)
     assert max(_until(display, root, lambda value: value <= 0.0)) < min(1.0, top + 0.2)
 
 
@@ -229,7 +229,7 @@ def test_a_visualizer_that_comes_during_the_fade_in_turns_it_round_where_it_stan
 def test_the_notice_stands_in_the_middle_of_its_card_at_every_size_and_takes_no_input(display):
     for size in ((420.0, 280.0), (150.0, 60.0), (900.0, 500.0)):
         root = _stand(display, size=size)
-        display.scene.show_visualizer_preparation("Night Water", 0.5)
+        display.scene.visualizer_surface.show_preparation("Night Water", 0.5)
         _until(display, root, lambda value: value >= 1.0)
         notice = _notice(root)
         placed = notice.mapRectToItem(root, notice.boundingRect())
@@ -243,7 +243,7 @@ def test_only_a_visualizer_without_a_card_gets_one_behind_the_line(display):
     for mode, own in (("extruded_bubble", True), ("sphere", False)):
         root = _stand(display, mode)
         assert bool(root.property("cardShellEnabled")) is own
-        display.scene.show_visualizer_preparation("Night Water", 0.5)
+        display.scene.visualizer_surface.show_preparation("Night Water", 0.5)
         _until(display, root, lambda value: value >= 1.0)
         plate = _notice(root).findChild(QQuickItem, "overlayCard")
         assert (plate is None) is own

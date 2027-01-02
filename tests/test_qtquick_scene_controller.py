@@ -152,7 +152,7 @@ def _assert_custom_visualizer_rect(
     display_origin: QPoint,
 ) -> None:
     """Assert the retained renderer follows the active session rectangle."""
-    presentation = controller.visualizer_item.presentation
+    presentation = controller.visualizer_surface.item.presentation
     expected = item.current_global_rect
     assert presentation.outer_rect == pytest.approx(
         (
@@ -197,7 +197,7 @@ def test_scene_controller_keeps_all_custom_edge_wheel_cancel_and_save_geometry(
         viewport_extent=(480.0, 160.0),
         uniform_visual_scale=0.5,
     )
-    controller.apply_visualizer_presentation(committed)
+    controller.visualizer_surface.apply_presentation(committed)
     key = CustomLayoutKey("spotify_visualizer", "test-display")
     baseline_rect = QRect(origin.x() + 80, origin.y() + 90, 480, 160)
     payload = {"width": 480, "height": 160, "viewport_extent": [480.0, 160.0]}
@@ -252,7 +252,7 @@ def test_scene_controller_keeps_all_custom_edge_wheel_cancel_and_save_geometry(
         session.notify_item_changed(item)
         # This is the production interleave: the live renderer publishes a
         # fresh committed-size presentation while the edit session remains on.
-        controller.apply_visualizer_presentation(committed)
+        controller.visualizer_surface.apply_presentation(committed)
         _assert_custom_visualizer_rect(controller, item, origin)
 
     # Each semantic edge changes one logical world axis while the opposite
@@ -308,13 +308,13 @@ def test_scene_controller_keeps_all_custom_edge_wheel_cancel_and_save_geometry(
         viewport_extent=saved_extent,
         uniform_visual_scale=float(saved_rect.width()) / saved_extent[0],
     )
-    controller.apply_visualizer_presentation(saved)
+    controller.visualizer_surface.apply_presentation(saved)
     # The session item carries an integer QRect, so a uniform wheel scale rounds
     # width and height independently; the presentation re-derived from the width
     # scale can therefore differ from the rounded rect by up to half a pixel on
     # one axis. Accept that integer-rounding envelope (the same tolerance the live
     # edge-drag assertions above already use) rather than exact float equality.
-    assert controller.visualizer_item.presentation.outer_rect == pytest.approx(
+    assert controller.visualizer_surface.item.presentation.outer_rect == pytest.approx(
         (
             float(saved_rect.x() - origin.x()),
             float(saved_rect.y() - origin.y()),
@@ -508,8 +508,8 @@ def test_scene_controller_applies_one_geometry_record_to_lazy_shell_and_item(
     )
 
     assert controller.describe_scene_state()["visualizer"]["instantiated"] is False
-    controller.apply_visualizer_presentation(presentation)
-    item = controller.visualizer_item
+    controller.visualizer_surface.apply_presentation(presentation)
+    item = controller.visualizer_surface.item
     shell = controller.visualizer_surface.shell
     assert shell is not None and controller.scene_root.property("visualizerShell") is shell
     assert shell.x() == 207.0
@@ -519,10 +519,10 @@ def test_scene_controller_applies_one_geometry_record_to_lazy_shell_and_item(
     assert item.presentation is presentation
     assert item.width() == 630.0
     assert item.height() == 420.0
-    assert controller.visualizer_contains_scene_position(QPointF(208.0, 311.0)) is True
-    assert controller.visualizer_contains_scene_position(QPointF(10.0, 10.0)) is False
+    assert controller.visualizer_surface.contains_scene_position(QPointF(208.0, 311.0)) is True
+    assert controller.visualizer_surface.contains_scene_position(QPointF(10.0, 10.0)) is False
     controller.visualizer_surface.shell.setProperty("presentationActive", False)
-    assert controller.visualizer_contains_scene_position(QPointF(208.0, 311.0)) is False
+    assert controller.visualizer_surface.contains_scene_position(QPointF(208.0, 311.0)) is False
     controller.visualizer_surface.shell.setProperty("presentationActive", True)
 
     bridge = VisualizerSnapshotBridge()
@@ -532,7 +532,7 @@ def test_scene_controller_applies_one_geometry_record_to_lazy_shell_and_item(
         activation_id=0,
         mode_id="spectrum",
     )
-    controller.set_visualizer_render_source(bridge, identity)
+    controller.visualizer_surface.bind_source(bridge, identity)
     assert item.render_identity == identity
     json.dumps(controller.describe_scene_state())
 
@@ -583,18 +583,18 @@ def test_steady_equal_visualizer_publication_performs_no_projection_writes(qt_ap
         scene_fade=0.75,
     )
     try:
-        controller.apply_visualizer_presentation(presentation)
+        controller.visualizer_surface.apply_presentation(presentation)
         real_root = controller.visualizer_surface.shell
         root = _CountingProxy(real_root)
         controller.visualizer_surface._shell = root
 
         # Equal (not identical) record, as every steady publication resolves.
-        controller.apply_visualizer_presentation(replace(presentation))
+        controller.visualizer_surface.apply_presentation(replace(presentation))
         assert [w for w in root.writes if w != "setProperty:customLayoutWorkingVisible"] == []
 
         # A changed fade is visible state and must still project.
         faded = replace(presentation, scene_fade=0.25)
-        controller.apply_visualizer_presentation(faded)
+        controller.visualizer_surface.apply_presentation(faded)
         assert "setProperty:authoredSceneOpacity" in root.writes
         assert real_root.property("authoredSceneOpacity") == pytest.approx(0.25)
 
@@ -602,13 +602,13 @@ def test_steady_equal_visualizer_publication_performs_no_projection_writes(qt_ap
         # record; the next equal publication must restore it.
         real_root.setProperty("presentationActive", False)
         root.writes.clear()
-        controller.apply_visualizer_presentation(faded)
+        controller.visualizer_surface.apply_presentation(faded)
         assert real_root.property("presentationActive") is True
 
         # CUSTOM sync can move the card without changing the record.
         real_root.setX(5.0)
         root.writes.clear()
-        controller.apply_visualizer_presentation(faded)
+        controller.visualizer_surface.apply_presentation(faded)
         assert real_root.x() == 207.0
         assert "setX" in root.writes
     finally:

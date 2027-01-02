@@ -897,7 +897,7 @@ def test_hidden_mode_cycles_restore_each_independent_profile_on_one_retained_own
         _configure_visualizer(owner)
         owner.place.configure_committed_layout(local_rect=poses[PLANAR][0], viewport_extent=poses[PLANAR][1])
         owner.bind(engine_generation=17, activation_id=23); owner.place.apply_presentation(owner.place.resolve_ordinary_presentation()); owner.start()
-        retained_item = unit.runtime.scene_controller.visualizer_item; current_profile = PLANAR
+        retained_item = unit.runtime.scene_controller.visualizer_surface.item; current_profile = PLANAR
         before_settings = deepcopy(manager.look.widgets); profile_scale = {}
         for mode in mode_cycle:
             previous_lookups = len(lookups); target_profile = get_visualizer_layout_profile(mode)
@@ -905,7 +905,7 @@ def test_hidden_mode_cycles_restore_each_independent_profile_on_one_retained_own
             assert len(lookups) == previous_lookups
             owner.mode_change.fade = 0.; owner.mode_change._make(10.)
             assert owner.mode_change.phase == "waiting_target" and owner.mode_change.fade == 0.
-            assert unit.runtime.scene_controller.visualizer_item is retained_item
+            assert unit.runtime.scene_controller.visualizer_surface.item is retained_item
             expected_lookup = 0 if target_profile == current_profile else 1
             assert len(lookups) == previous_lookups + expected_lookup
             assert owner.place._rect == poses[target_profile][0]

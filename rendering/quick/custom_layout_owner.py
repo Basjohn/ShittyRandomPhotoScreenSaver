@@ -2598,8 +2598,7 @@ class QuickCustomLayoutOwner:
         if binding is None:
             return
         if presentation is None:
-            render_item = unit.runtime.scene_controller.visualizer_item
-            presentation = None if render_item is None else render_item.presentation
+            presentation = unit.runtime.scene_controller.visualizer_surface.presentation
         if presentation is None:
             return
         x, y, width, height = presentation.outer_rect
@@ -3883,8 +3882,8 @@ class QuickCustomLayoutOwner:
 
     def _transfer_visualizer_between_units(self, source: Any, target: Any) -> None:
         """Move the retained scene admission and the unit lifecycle edge as one transaction."""
-        source_scene = source.runtime.scene_controller
-        target_scene = target.runtime.scene_controller
+        source_surface = source.runtime.scene_controller.visualizer_surface
+        target_surface = target.runtime.scene_controller.visualizer_surface
         owner, current_unit = self._visualizer_provider()
         if owner is None or current_unit is None:
             raise RuntimeError("CUSTOM visualizer transfer has no admitted owner")
@@ -3912,27 +3911,10 @@ class QuickCustomLayoutOwner:
                 "CUSTOM visualizer target owns another visualizer lifecycle"
             )
 
-        stale_target_identity = getattr(
-            target_scene, "visualizer_render_identity", None
-        )
-        if stale_target_identity is not None:
-            # Product-level manager authority proves this target unit owns no
-            # Visualizer. Its retained identity is therefore an orphaned shell,
-            # not a second legitimate runtime. Retire only the scene-local
-            # admission before moving the one live source; do not recreate or
-            # tear down the logical owner.
-            discard_stale = getattr(
-                target_scene, "discard_unowned_visualizer_admission", None
-            )
-            if not callable(discard_stale):
-                raise RuntimeError(
-                    "CUSTOM visualizer target cannot retire an orphaned admission"
-                )
-            discarded = discard_stale()
-            if discarded is None:
-                raise RuntimeError(
-                    "CUSTOM visualizer stale target admission could not be discarded"
-                )
+        # The manager proved above that the target's unit owns no Visualizer. What its card may still draw is an orphan
+        # of an earlier activation, not a second running one: it goes before the one live Visualizer comes.
+        discarded = target.runtime.discard_unowned_visualizer_admission()
+        if discarded is not None:
             logger.warning(
                 "[CUSTOM_LAYOUT] Discarded orphaned Visualizer target admission "
                 "target=%s identity=%s",
@@ -3940,7 +3922,7 @@ class QuickCustomLayoutOwner:
                 discarded,
             )
 
-        source_scene.transfer_visualizer_to(target_scene)
+        source_surface.hand_to(target_surface)
         try:
             if not transfer_unit(target):
                 raise RuntimeError(
@@ -3948,7 +3930,7 @@ class QuickCustomLayoutOwner:
                 )
         except Exception as lifecycle_error:
             try:
-                target_scene.transfer_visualizer_to(source_scene)
+                target_surface.hand_to(source_surface)
             except Exception as rollback_error:
                 raise RuntimeError(
                     "CUSTOM visualizer transfer failed and retained-scene rollback failed"

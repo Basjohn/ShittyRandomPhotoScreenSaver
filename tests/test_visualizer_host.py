@@ -386,6 +386,48 @@ def test_a_display_that_has_gone_begins_nothing_answers_no_and_lets_every_end_pa
     display.discard_unowned_visualizer_admission()
 
 
+@pytest.mark.parametrize("gone_by", ["dropped", "moved"])
+def test_edit_lends_no_size_by_the_record_of_a_visualizer_that_went(display, qt_app, gone_by):
+    """In Edit the display keeps the last record of its Visualizer, to lend the card another size by it. It goes with the
+    Visualizer, whoever takes it: a card of the next one is not laid out by the last one's record."""
+    from rendering.custom_layout_session import CustomLayoutSession
+    from tests._visualizer_presentation import resolve_presentation
+    from tests._visualizer_surface_doubles import RecordingShell, surface_over
+    from core.settings.visualizer_mode_registry import get_visualizer_presentation_policy
+    from rendering.quick.visualizer.item import VisualizerRenderItem
+    from widgets.spotify_visualizer.render_bridge import VisualizerSnapshotBridge
+
+    scene, surface = display.scene_controller, display.scene_controller.visualizer_surface
+    bridge = VisualizerSnapshotBridge()
+    identity = bridge.begin_activation(runtime_generation=1310, engine_generation=0, activation_id=0, mode_id="spectrum")
+    surface.bind_source(bridge, identity)
+    surface.apply_presentation(resolve_presentation(
+        policy=get_visualizer_presentation_policy("spectrum"), display_size=(1280.0, 720.0),
+        outer_origin=(40.0, 40.0), viewport_extent=(420.0, 280.0)))
+    heard: list[object] = []
+    display.bind_visualizer_view(lambda extent, _turn: heard.append(extent), framed_view_sink=heard.append,
+                                 motion_span_sink=heard.append, environment_listener=lambda: heard.append("picture"),
+                                 place_listener=lambda: heard.append("place"))
+    scene.bind_custom_layout_session(CustomLayoutSession(), display_identity="here")
+    assert scene._custom_layout_visualizer_baseline is not None
+    heard.clear()
+    if gone_by == "dropped":
+        assert display.discard_unowned_visualizer_admission() == identity
+        assert display.discard_unowned_visualizer_admission() is None
+        # Nobody owned it, so nobody is told of this display any more.
+        assert (scene._visualizer_viewport_config_sink, scene._presentation_image_listener,
+                display._visualizer_place_listener) == (None, None, None)
+    else:
+        other = surface_over(RecordingShell(), VisualizerRenderItem())
+        surface.hand_to(other)
+        assert other.render_identity == identity
+        # Its owner lives and says itself when it is done here (``set_host``): a refused move finds its view bound.
+        assert scene._visualizer_viewport_config_sink is not None
+    assert scene._custom_layout_visualizer_baseline is None
+    assert surface.render_identity is None and heard == []
+    scene.clear_custom_layout_session()
+
+
 @pytest.mark.parametrize("missing", ["override_sink", "framed_view_sink", "motion_span_sink", "environment_listener",
                                      "place_listener"])
 def test_a_view_begins_with_everybody_who_listens(display, missing):

@@ -159,7 +159,7 @@ def test_edge_constructs_configures_binds_starts_and_retires(qt_app, monkeypatch
         assert identity.engine_generation == 6
         assert identity.activation_id == 9
         assert identity.mode_id == "bubble"
-        assert runtime.scene_controller.visualizer_render_identity == identity
+        assert runtime.scene_controller.visualizer_surface.render_identity == identity
 
         owner.start()
         logical = owner.controller.logical_runtime

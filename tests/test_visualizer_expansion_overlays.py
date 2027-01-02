@@ -158,7 +158,7 @@ def _expanded_card(display) -> None:
 
     ordinary = resolve_visualizer_presentation(policy=get_visualizer_presentation_policy("extruded_bubble"),
                                                display_size=(WIDTH, HEIGHT), outer_origin=(30.0, 400.0), **CHROME)
-    display.scene.apply_visualizer_presentation(
+    display.scene.visualizer_surface.apply_presentation(
         resolve_expanded_visualizer_presentation(ordinary, display_size=(WIDTH, HEIGHT)), active=True)
 
 
@@ -217,7 +217,7 @@ def _draw(display, *, media=None, preset="Preset Alpha", config=None, gate_close
     scene.announce_visualizer_preset(preset, reveal=False)
     scene.set_visualizer_overlay_media_model(media)
     if gate_closed:
-        scene.set_visualizer_startup_reveal_opacity(0.0)
+        scene.visualizer_surface.set_startup_reveal_opacity(0.0)
     scene.set_visualizer_expanded_overlays_drawn(True)
     display.render()
     if fast:
@@ -228,7 +228,7 @@ def _draw(display, *, media=None, preset="Preset Alpha", config=None, gate_close
 
 
 def _open(display) -> None:
-    display.scene.set_visualizer_startup_reveal_opacity(1.0)
+    display.scene.visualizer_surface.set_startup_reveal_opacity(1.0)
 
 
 def _rect(item, root) -> QRectF:
@@ -1988,7 +1988,7 @@ def test_the_owner_flips_the_overlays_at_the_fade_through_midpoint(qt_app):
     def recording(self, drawn):
         if bool(drawn) == self.visualizer_expanded_overlays_drawn:
             return                                              # said again, nothing changes
-        presentation = self.visualizer_item.presentation
+        presentation = self.visualizer_surface.presentation
         edges.append((bool(drawn), tuple(presentation.outer_rect), float(presentation.scene_fade)))
         original(self, drawn)
 

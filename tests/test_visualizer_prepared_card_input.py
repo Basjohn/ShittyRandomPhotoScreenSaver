@@ -62,7 +62,7 @@ def test_a_preparing_card_takes_no_input_and_a_wheel_there_reaches_what_is_below
         below.setWidth(1280.0)
         below.setHeight(720.0)
 
-        assert scene.begin_visualizer_prewarm(identity, record) is True
+        assert scene.visualizer_surface.begin_prewarm(identity, record) is True
         root = scene.visualizer_surface.shell
         steps: list[int] = []
         root.appVolumeStepRequested.connect(steps.append)
@@ -70,7 +70,7 @@ def test_a_preparing_card_takes_no_input_and_a_wheel_there_reaches_what_is_below
         centre = QPointF(x + width / 2.0, y + height / 2.0)
         assert root.isVisible()                            # drawn, so its render thread prepares
         assert root.property("prepareOnly") is True and not root.isEnabled()
-        assert scene.visualizer_contains_scene_position(centre) is False
+        assert scene.visualizer_surface.contains_scene_position(centre) is False
 
         event = QWheelEvent(centre, centre, QPoint(), QPoint(0, 120), Qt.MouseButton.NoButton,
                             Qt.KeyboardModifier.NoModifier, Qt.ScrollPhase.NoScrollPhase, False)
@@ -78,7 +78,7 @@ def test_a_preparing_card_takes_no_input_and_a_wheel_there_reaches_what_is_below
         assert steps == [] and below.property("wheels") == 1
 
         # The preparation ends (the move went elsewhere): the shell is no longer drawn and input returns to it.
-        scene.end_visualizer_prewarm()
+        scene.visualizer_surface.end_prewarm()
         assert root.property("prepareOnly") is False and root.isEnabled()
         assert root.property("presentationActive") is False
     finally:

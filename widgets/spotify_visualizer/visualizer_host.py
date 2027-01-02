@@ -138,8 +138,9 @@ class VisualizerHost(Protocol):
         """The view stands still by itself, not under a pause: dim it, and nothing around it, over ``fade_s`` seconds,
         or undim it. No word on it; under a pause's own dim it adds none."""
 
-    def discard_unowned_visualizer_admission(self) -> None:
-        """Nobody owns what the item still draws: drop it."""
+    def discard_unowned_visualizer_admission(self) -> VisualizerRenderIdentity | None:
+        """Nobody owns what the item still draws: drop it, tell nobody of it any more, and say what it was (None: there
+        was nothing)."""
 
 
 __all__ = ["VisualizerHost"]

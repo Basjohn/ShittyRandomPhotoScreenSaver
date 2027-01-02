@@ -251,9 +251,9 @@ def test_edit_suspends_pixel_shift_so_its_frame_sits_on_the_card(qt_app) -> None
         presentation = resolve_presentation(policy=get_visualizer_presentation_policy("spectrum"),
                                             display_size=(1920.0, 1080.0), outer_origin=(207.0, 310.0))
         bridge = VisualizerSnapshotBridge()
-        controller.set_visualizer_render_source(bridge, bridge.begin_activation(
+        controller.visualizer_surface.bind_source(bridge, bridge.begin_activation(
             runtime_generation=46, engine_generation=5, activation_id=7, mode_id="spectrum"))
-        controller.apply_visualizer_presentation(presentation)
+        controller.visualizer_surface.apply_presentation(presentation)
         assert controller.apply_auxiliary_state(shift_state(3, -2)) is True
         shifted = (root.property("pixelShiftX"), root.property("pixelShiftY"))
         assert shifted != (0.0, 0.0)
@@ -340,9 +340,9 @@ def test_edit_end_leaves_the_layout_where_edit_showed_it(qt_app, monkeypatch, ho
         presentation = resolve_presentation(policy=get_visualizer_presentation_policy("spectrum"),
                                             display_size=(1920.0, 1080.0), outer_origin=(207.0, 310.0))
         bridge = VisualizerSnapshotBridge()
-        scene.set_visualizer_render_source(bridge, bridge.begin_activation(
+        scene.visualizer_surface.bind_source(bridge, bridge.begin_activation(
             runtime_generation=47, engine_generation=5, activation_id=7, mode_id="spectrum"))
-        scene.apply_visualizer_presentation(presentation)
+        scene.visualizer_surface.apply_presentation(presentation)
         x, y, width, height = presentation.outer_rect
         session = CustomLayoutSession()
         session.add_item(CustomLayoutSessionItem(

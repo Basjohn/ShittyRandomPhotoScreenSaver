@@ -184,11 +184,11 @@ def test_fullscreen_hide_borders_draws_no_frame_pixel_on_any_edge(placement):
         configure_offline_controller(controller, MODE, settings=frozen_visualizer_settings(MODE))
         identity = controller.begin_render_activation(
             engine_generation=engine.get_generation_id(), activation_id=engine.get_activation_id())
-        scene.set_visualizer_render_source(controller.render_bridge, identity)
+        scene.visualizer_surface.bind_source(controller.render_bridge, identity)
         sync = QuickVisualizerPresentationSync(
             controller, resolve_presentation=lambda: route["record"],
-            commit_presentation=lambda presentation: scene.apply_visualizer_presentation(presentation, active=True),
-            request_present=scene.request_visualizer_present)
+            commit_presentation=scene.visualizer_surface.apply_presentation,
+            request_present=scene.visualizer_surface.request_present)
         overlays = canonical_fullscreen_overlays()
         overlays["preset"].update(always_show=True)
         scene.set_visualizer_expanded_overlay_config(resolve_expanded_overlay_config({"fullscreen_overlays": overlays}))

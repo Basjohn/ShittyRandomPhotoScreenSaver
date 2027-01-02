@@ -78,7 +78,7 @@ def live(card):
 
 
 def lake(card):
-    return Drawn(LAKE, live(card), card.scene.visualizer_item.presentation, content=True)
+    return Drawn(LAKE, live(card), card.scene.visualizer_surface.item.presentation, content=True)
 
 
 def level(card):
@@ -107,7 +107,7 @@ STEPS = (QPointF(9, 5), QPointF(26, 11), QPointF(40, -14), QPointF(-30, 18))
 @pytest.mark.parametrize("way", ("held right", "studio"))
 def test_what_lies_under_the_pointer_stays_under_it_for_the_whole_drag(card, way):  # noqa: F811
     level(card)
-    shown = card.scene.visualizer_item.presentation
+    shown = card.scene.visualizer_surface.item.presentation
     left, top, width, height = shown.outer_rect
     grabbed = QPointF(width * 0.3, height * 0.72)
     if way == "studio":

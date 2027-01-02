@@ -1476,7 +1476,7 @@ def test_the_production_owner_previews_saves_and_cancels_a_turn_while_expanded(q
     def drawn():
         owner.full_display.reapply()           # one publication edge (no logical runtime runs here)
         qt_app.processEvents()
-        return scene.visualizer_item.presentation
+        return scene.visualizer_surface.item.presentation
 
     def turn() -> None:
         model = scene.custom_layout_overlay.model
@@ -1498,7 +1498,7 @@ def test_the_production_owner_previews_saves_and_cancels_a_turn_while_expanded(q
         expanded = drawn()
         assert (expanded.outer_rect != ordinary.outer_rect) is fullscreen
         assert expanded.content_rotation_quarters == 0
-        scene.set_visualizer_startup_reveal_opacity(1.0)
+        scene.visualizer_surface.set_startup_reveal_opacity(1.0)
 
         if mode == "sphere":
             assert edit.start()

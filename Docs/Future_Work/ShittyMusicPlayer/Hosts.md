@@ -511,21 +511,23 @@ production route in its own core-hosted Qt Quick window.
       packet reader and the viewport, and owns attach, quiesce and detach. Two hosts place it: a display's scene, where
       the fullscreen Visualizer is the same item with another record, and the player's window, docked, immersive, popped
       out or as Small's strip. The Studio stays on the route alone: it has no owner, no session and no fade to share. 20
-      of the 28 names a host answers today are the same for every host and live in the display's scene controller; they
-      move, in three steps, each a commit of its own and without a changed pixel:
+      of the 28 names a host answers are the same for every host and lived in the display's scene controller; they
+      moved, in three steps, each a commit of its own and without a changed pixel:
   1. [~] built (2 January): the item, its shell, the source, the framed view, the quiet dim, the preparing line, the
      scene's opacity, the card's material, the move (`give`, `take`) and the hit test stand in the surface. It is given
-     its parent item, its window, the QML engine and four listeners (the card made or gone, placed, presented, card
-     material wanted): [what each is for](../../Architecture/Compositor_Architecture.md#70-the-surface-and-its-host). A
-     bare item in a bare window carries it (`tests/test_visualizer_surface.py`). *Control:* the scene's opacity not
-     handed on.
+     its parent item, its window, the QML engine and five listeners (the card made or gone, placed, presented, card
+     material wanted, the Visualizer gone from here): [what each is
+     for](../../Architecture/Compositor_Architecture.md#70-the-surface-and-its-host). A bare item in a bare window
+     carries it (`tests/test_visualizer_surface.py`). *Control:* the scene's opacity not handed on.
   2. [~] built (2 January): the same cut in QML. The shell, the content, the dim and the preparing line stay; the glyph
      row with its tips and hints, the glow, the fullscreen overlays and the performance text are the display's own layer
      over it ([how](../../Architecture/Compositor_Architecture.md#70-the-surface-and-its-host),
      `tests/test_visualizer_card_controls.py`). A card in a bare window shows none of it and its file has no word of
      it. *Control:* that layer left out; that layer laid over the card in the bare window.
-  3. the display's runtime answers those names through its surface; `give()` and `take()` take the place of
-     `transfer_visualizer_to`, which only another display can receive.
+  3. [~] built (2 January): the display's runtime answers those names through its surface, and the scene's controller
+     passes none of them on (a test refuses a new one). `hand_to` moves the Visualizer to any surface and takes it back
+     where that one refuses; `discard` drops one that nobody owns. What the display kept of it for Edit goes by one
+     listener (`left`) in both cases. *Control:* that listener not told.
 - [ ] **What makes a Visualizer knows a display, and is parted** (audit, 2 January): `VisualizerHostBinding` becomes the
       half that makes the owner (mode, model, services) and the half that lays a card out on a display (Media's side,
       stacking, the stored rectangle). The player uses the first. `VisualizerPlace` gets a second kind of card, one that

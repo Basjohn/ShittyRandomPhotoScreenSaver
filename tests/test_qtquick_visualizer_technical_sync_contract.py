@@ -413,7 +413,7 @@ def _attach_taking_route(runtime) -> _TakingRoute:
     the item.  ``attach_native_route`` refuses a bound item (a real route attaches before any render source), so the
     double is set where the item keeps its route."""
     route = _TakingRoute()
-    item = runtime.scene_controller.visualizer_item
+    item = runtime.scene_controller.visualizer_surface.item
     assert item.native_route is None
     item._native_route = route
     return route
@@ -485,7 +485,7 @@ def test_sync_commits_same_presentation_to_retained_item_and_item_consumes_snaps
 
         assert owner.sync_present() is True
 
-        item = runtime.scene_controller.visualizer_item
+        item = runtime.scene_controller.visualizer_surface.item
         assert item.presentation is not None, (
             "sync published the bridge snapshot but did not commit the resolved "
             "presentation to the retained VisualizerRenderItem"
@@ -541,7 +541,7 @@ def test_quick_sync_consumes_the_newest_logical_revision_not_the_gui_snapshot_it
         state._mode_transition_ready = True
         state._waiting_for_fresh_engine_frame = False
         mailbox = owner.controller.logical_mailbox
-        item = runtime.scene_controller.visualizer_item
+        item = runtime.scene_controller.visualizer_surface.item
 
         def gui_hop_then_publish(count: int) -> tuple[int, int]:
             _publish(state)

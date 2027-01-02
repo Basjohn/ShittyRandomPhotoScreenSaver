@@ -117,9 +117,9 @@ def test_a_card_that_leaves_the_resting_pointer_takes_its_hover_along(display, l
         x, y, width, height = record.outer_rect
         away = replace(record, outer_rect=(x + width + 20.0, y, width, height),
                        content_rect=(record.content_rect[0] + width + 20.0, *record.content_rect[1:]))
-        scene.apply_visualizer_presentation(away, active=True)
+        scene.visualizer_surface.apply_presentation(away, active=True)
     else:
-        scene.apply_visualizer_presentation(record, active=False)
+        scene.visualizer_surface.apply_presentation(record, active=False)
     _settle(display, lambda: reveal.property("cardHovered") is False)
     _settle(display, lambda: not glyph.isEnabled())                           # it fades and takes no click meanwhile
 

@@ -93,9 +93,8 @@ VARIANTS = {"a": (0.37, 1, True, [208, 96, 48, 255], [0.5, 0.3, 0.2]),
 SAMPLINGS = ("single", "product")
 #: A drawn frame counts as lit when this share of the card's region is brighter than ``LIT_LEVEL`` (0-255).
 LIT_LEVEL = 24
-#: The scene commands of the owner that decide what its retained item draws; each is forwarded to the hidden scene.
-FORWARDED = ("set_visualizer_render_source", "apply_visualizer_presentation", "request_visualizer_present",
-             "drop_visualizer_retained_frame")
+#: What the owner tells its display's Visualizer surface that decides what is drawn; each is told the hidden one too.
+FORWARDED = ("bind_source", "apply_presentation", "request_present", "drop_retained_frame")
 
 
 def nondefault_settings(mode: str, variant: str = "a", *, nudge: bool = False) -> dict:
@@ -291,11 +290,11 @@ class _LastFrame:
 
 
 class SceneMirror:
-    """The owner's unshown scene, drawn: a hidden production scene that takes the owner's own scene commands.
+    """The owner's unshown scene, drawn: a hidden production scene whose Visualizer surface is told what the owner's is.
 
     ``attach(runtime)`` (before the owner is built) creates the hidden host at the runtime's device pixel ratio and
     forwards ``FORWARDED`` (the render source bound, each presentation record committed, each present request, a
-    retained-frame drop) from the runtime's scene controller to the hidden one (the runtime's own still runs each:
+    retained-frame drop) from the runtime's surface to the hidden scene's (the runtime's own still runs each:
     the owner reads its drawn record back from it). ``frame(index)`` draws and reads the frame the last presentation left; the frames
     are kept compressed (``frames``) so two runs can be compared pixel by pixel afterwards.
     """
@@ -315,8 +314,8 @@ class SceneMirror:
         #: the owner's simulation ticks every input (guide section 3: never restarted at a window).
         self.draw_inputs: set | None = None
         self._region: tuple[int, int, int, int] | None = None
-        self._scene: Any = None
-        self._saved: dict = {}
+        self._surface: Any = None
+        self._taken: list[str] = []                      # the surface's methods that tell the hidden one too
         #: The first committed record's outer origin (display-logical): what the run's placement put the card at.
         self.first_outer_origin: tuple[float, float] | None = None
         self._rows: Any = None                           # the last drawn frame's rows, read once (``_read``)
@@ -324,32 +323,31 @@ class SceneMirror:
     def attach(self, runtime: Any) -> None:
         import tools.expanded_visualizer_evidence as evidence
 
-        scene = runtime.scene_controller
+        surface = runtime.scene_controller.visualizer_surface
         dpr = float(runtime.window.devicePixelRatio())
         _PLACED["dpr"] = dpr                      # the owner built next places its card on this grid (card_placement)
         overscan = OVERSCAN_ROWS if _PLACED["name"] in ("overscan", "odd") else 0
         self.host = evidence.HiddenDisplayHost(DISPLAY[0], DISPLAY[1], dpr=dpr, overscan_rows=overscan)
-        hidden = self.host.scene
-        self._scene = scene
+        hidden = self.host.scene.visualizer_surface
+        self._surface = surface
         mirror = self
 
         def forward(name: str):
-            own = getattr(scene, name)
-            self._saved[name] = own
+            own = getattr(surface, name)
+            self._taken.append(name)
 
             def call(*args, **kwargs):
                 result = own(*args, **kwargs)
                 if mirror.host is not None:
                     getattr(hidden, name)(*args, **kwargs)
-                    if name == "apply_visualizer_presentation":
+                    if name == "apply_presentation":
                         mirror._note_presentation(args[0])
                 return result
 
-            setattr(scene, name, call)
+            setattr(surface, name, call)
 
         for name in FORWARDED:
-            if hasattr(scene, name):                    # a tree from before a command existed draws without it
-                forward(name)
+            forward(name)
 
     def _note_presentation(self, presentation: Any) -> None:
         dpr = self.host.dpr
@@ -419,9 +417,9 @@ class SceneMirror:
         host, self.host = self.host, None
         if host is None:
             return
-        for name, own in self._saved.items():
-            setattr(self._scene, name, own)
-        self._saved.clear()
+        for name in self._taken:
+            delattr(self._surface, name)                 # its class's own again
+        self._taken.clear()
         self._rows = None
         host.close()
 
@@ -1105,23 +1103,21 @@ class VulkanNativeSceneMirror(NativeSceneMirror):
         self._opacity = 1.0
 
     def attach(self, runtime: Any) -> None:
-        scene = runtime.scene_controller
+        surface = runtime.scene_controller.visualizer_surface
         dpr = float(runtime.window.devicePixelRatio())
         _PLACED["dpr"] = dpr                      # the owner built next places its card on this grid (card_placement)
         if _PLACED["name"] != "display":
             raise ValueError(f"--api vulkan draws the card at the display placement, not {_PLACED['name']!r}")
-        self._scene = scene
+        self._surface = surface
         self.host = _VulkanHost(self.core, dpr)
         self.host.open_route(self)
         self.route = self.host.route
         mirror = self
-        handlers = {"set_visualizer_render_source": self._bind, "apply_visualizer_presentation": self._apply,
-                    "request_visualizer_present": self._request, "drop_visualizer_retained_frame": self._drop}
+        handlers = {"bind_source": self._bind, "apply_presentation": self._apply, "request_present": self._request,
+                    "drop_retained_frame": self._drop}
         for name, handler in handlers.items():
-            if not hasattr(scene, name):
-                continue
-            own = getattr(scene, name)
-            self._saved[name] = own
+            own = getattr(surface, name)
+            self._taken.append(name)
 
             def call(*args, _own=own, _handler=handler, **kwargs):
                 result = _own(*args, **kwargs)
@@ -1129,7 +1125,7 @@ class VulkanNativeSceneMirror(NativeSceneMirror):
                     _handler(*args, **kwargs)
                 return result
 
-            setattr(scene, name, call)
+            setattr(surface, name, call)
 
     def _sync(self) -> None:
         """The item's ``update`` on the native route: the route's take, at once. The watch is armed at the first sync
@@ -1193,9 +1189,9 @@ class VulkanNativeSceneMirror(NativeSceneMirror):
         if host.rejected or host.retired:
             print(f"[PARITY] the core's admission rejected {host.rejected} published frame(s) and {host.retired} "
                   "retired with their stream before a draw (a mode switch); each shows what the target held", flush=True)
-        for name, own in self._saved.items():
-            setattr(self._scene, name, own)
-        self._saved.clear()
+        for name in self._taken:
+            delattr(self._surface, name)                 # its class's own again
+        self._taken.clear()
         host.close()
 
 

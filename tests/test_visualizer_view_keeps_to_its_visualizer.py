@@ -17,6 +17,7 @@ from tests._display_manager_doubles import (
     display_unit_double,
     scene_controller_double,
     visualizer_owner_double,
+    visualizer_surface_double,
 )
 
 FLOWN, TURNED, SPHERE, SPECTRUM = "extruded_bubble", "shockwave_grid", "sphere", "extruded_spectrum"
@@ -169,7 +170,8 @@ def framed(qt_app, monkeypatch):
         owner.set_edit_orbit_publication_callback = callbacks.append
         presentation = SimpleNamespace(content_fade=1.0, content_rect=(0.0, 0.0, 400.0, 300.0))
         scene = scene_controller_double(
-            visualizer_item=SimpleNamespace(presentation=presentation, retained_snapshot=lambda _identity: None),
+            visualizer_surface=visualizer_surface_double(item=SimpleNamespace(
+                presentation=presentation, retained_snapshot=lambda _identity: None)),
             set_visualizer_edit_content_envelope=shown.append)
         session = SimpleNamespace(selected_item=lambda: None)
         edit = SimpleNamespace(is_editing=True, session=session)

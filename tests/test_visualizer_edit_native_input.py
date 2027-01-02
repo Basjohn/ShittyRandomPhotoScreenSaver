@@ -130,7 +130,7 @@ def test_the_wheel_is_signed_reversible_uniform_and_zero_is_noop(edit_scene, hor
     original = edit.item.current_global_rect
     original_extent = edit.item.current_viewport_extent
     original_scale = edit.item.resize_scale
-    original_presentation = edit.scene.visualizer_item.presentation
+    original_presentation = edit.scene.visualizer_surface.item.presentation
     for delta in (120, -120, -120, 120):
         before = edit.item.resize_scale
         _wheel(edit, delta if horizontal else 0, 0 if horizontal else delta, inverted=inverted)
@@ -143,7 +143,7 @@ def test_the_wheel_is_signed_reversible_uniform_and_zero_is_noop(edit_scene, hor
             original.y() + original.height() / 2, abs=.5
         )
         assert edit.item.current_viewport_extent == original_extent
-        presentation = edit.scene.visualizer_item.presentation
+        presentation = edit.scene.visualizer_surface.item.presentation
         # A uniform freeform-3D stage is stored as an integral QRect; rounding
         # both dimensions independently can shift the ratio by ~one pixel.
         # The actual visible stage must match the editor's rectangle exactly.

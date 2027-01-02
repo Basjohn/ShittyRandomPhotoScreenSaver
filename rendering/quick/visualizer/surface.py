@@ -1,6 +1,6 @@
 """One Visualizer's surface: the card's shell, the item that draws in it, and all that is the same wherever it stands.
 
-A host gives it a place and nothing more: an item to stand in, the window that item is in, the QML engine, and four
+A host gives it a place and nothing more: an item to stand in, the window that item is in, the QML engine, and five
 listeners. It places its own shell inside that item, by the records its Visualizer's owner sends. It knows no display,
 no monitor, no Media card and no Edit; what needs one of those is the host's, which lays it over the shell or answers it
 in a listener. A display is the one host today (``rendering.quick.scene_controller``); the player's window is to be the
@@ -90,11 +90,13 @@ class VisualizerSurface:
         placed: Callable[[ResolvedVisualizerPresentation], None],
         presented: Callable[[], None],
         material_wanted: Callable[[], None],
+        left: Callable[[], None],
     ) -> None:
         """``shell_changed`` hears the shell the moment it is made, before anything is placed or drawn (the host lays
         its own controls over it in the same turn), and None when it goes. ``placed`` hears each record of the owner's
         once the card stands by it. ``presented`` hears that a frame is asked for, just before it is: what the host
-        wants to send along goes then. ``material_wanted`` hears that ``materials`` may have changed."""
+        wants to send along goes then. ``material_wanted`` hears that ``materials`` may have changed. ``left`` hears
+        that the Visualizer went from here, moved or dropped, while the host lives on: what it kept of the records goes."""
 
         self._window = window
         self._parent_item = parent_item
@@ -103,6 +105,7 @@ class VisualizerSurface:
         self._placed = placed
         self._presented = presented
         self._material_wanted = material_wanted
+        self._left = left
         self._closed = False
         self._shell: QQuickItem | None = None
         self._item: VisualizerRenderItem | None = None
@@ -191,7 +194,7 @@ class VisualizerSurface:
                 shell.setParent(None)
                 shell.deleteLater()
         self._shell = self._item = None
-        self._shell_changed = self._placed = self._presented = self._material_wanted = _nobody
+        self._shell_changed = self._placed = self._presented = self._material_wanted = self._left = _nobody
 
     def forget_dead(self) -> tuple[str, ...]:
         """The names of what died behind our back (the host's scene took it), no longer held from now on."""
@@ -473,6 +476,18 @@ class VisualizerSurface:
         """N3.9: whether the capture asked for has landed (or has nothing to land)."""
         return self._item is None or self._item.held_history_captured()
 
+    def hand_to(self, target: VisualizerSurface) -> VisualizerRenderIdentity:
+        """Move the running Visualizer to ``target``; its owner does not notice. Where ``target`` refuses it, it is here
+        again, as it was, and the refusal is raised."""
+
+        given = self.give()
+        try:
+            target.take(given)
+        except Exception:
+            self.take(given)
+            raise
+        return given.identity
+
     def give(self) -> VisualizerHandover:
         """Hand the running Visualizer over. This surface keeps its empty shell, for when it comes back.
 
@@ -523,6 +538,7 @@ class VisualizerSurface:
             self._item.clear_render_source()
         self._bridge = None
         self.clear_input()
+        self._left()
 
     # ------------------------------------------------------------------ input
 
@@ -634,18 +650,22 @@ class VisualizerSurface:
     # ------------------------------------------------------------------ the card's material
 
     def set_material(self, material: str, opacity_adjust: float = 0.0, border_mode: str = "inherit",
-                     border_opacity_adjust: float = 0.0) -> None:
-        """The card's face and its separately chosen frame (Docs/Architecture/Card_Surface_Materials.md)."""
+                     border_opacity_adjust: float = 0.0) -> bool:
+        """The card's face and its separately chosen frame (Docs/Architecture/Card_Surface_Materials.md). False once the
+        surface is closed: no card will wear it."""
 
+        if self._closed:
+            return False
         from core.settings.surface_materials import normalize_surface_material
 
         value = (normalize_surface_material(material) or "normal", opacity_adjust,
                  normalize_surface_material(border_mode, allow_inherit=True) or "inherit", border_opacity_adjust)
         if value == (self._material, self._material_opacity_adjust, self._border_material, self._border_opacity_adjust):
-            return
+            return True
         self._material, self._material_opacity_adjust, self._border_material, self._border_opacity_adjust = value
         self._project_material()
         self._material_wanted()
+        return True
 
     @property
     def materials(self) -> frozenset[str]:

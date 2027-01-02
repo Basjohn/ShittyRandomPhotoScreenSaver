@@ -4,7 +4,7 @@
 
 The production ``DisplayScene`` in the native core's hidden host (``tools/expanded_visualizer_evidence.HiddenDisplayHost``;
 no window is shown), a card with the theme's own chrome and material over a photo, and the line and bar the owner asks for
-(``rendering/quick/qml/VisualizerPreparingNotice.qml``) by the owner's own call, ``show_visualizer_preparation``. In a dark,
+(``rendering/quick/qml/VisualizerPreparingNotice.qml``) by the owner's own call, ``show_preparation``. In a dark,
 a light and a clear-glass theme; on an ordinary card, a small one, the display-wide one and where a Visualizer draws no
 card of its own; at a third, half-way in and near the end. ``sheet_<theme>.png`` has the ordinary card's states beside each other, ``text_<theme>.png`` the line and bar
 at 3x, nearest sampling. ``fade.json`` has the notice's opacity over a whole way in and out, a reading a frame.
@@ -96,7 +96,7 @@ def capture(parser: argparse.ArgumentParser, args: argparse.Namespace, out: Path
         for theme in args.themes:
             cards = activate_theme(theme)
             tag = theme.replace(" ", "_")
-            scene.apply_visualizer_surface_material(cards.surface_material or "normal")
+            scene.visualizer_surface.set_material(cards.surface_material or "normal")
             chrome = resolve_visualizer_card_shadow_kwargs(widgets, widgets.get("shadows", {}))
             for number, path in enumerate(args.wallpapers):
                 host.set_photo(_wallpaper(path, DISPLAY, DPR))
@@ -105,25 +105,25 @@ def capture(parser: argparse.ArgumentParser, args: argparse.Namespace, out: Path
                     record = resolve_visualizer_presentation(
                         policy=get_visualizer_presentation_policy("sphere" if name == "frameless" else "extruded_bubble"), display_size=DISPLAY,
                         outer_origin=card[:2], committed_outer_size=card[2:], viewport_extent=card[2:], dpr=DPR, **chrome)
-                    scene.apply_visualizer_presentation(record, active=True)
+                    scene.visualizer_surface.apply_presentation(record, active=True)
                     until(lambda value: value <= 0.0)
                     rest(0.1)
                     if name == "ordinary":
                         shots.append(("before", picture(card)))
-                    scene.show_visualizer_preparation(NAME, 0.0)
+                    scene.visualizer_surface.show_preparation(NAME, 0.0)
                     way_in = until(lambda value: value >= 0.5)
                     if name == "ordinary":
                         shots.append(("half-way in", picture(card)))
                     way_in += until(lambda value: value >= 1.0)
                     for share in (0.33, 0.9):
-                        scene.show_visualizer_preparation(NAME, share)
+                        scene.visualizer_surface.show_preparation(NAME, share)
                         rest(0.7)
                         shot = picture(card)
                         shot.save(out / f"{tag}_{number}_{name}_{round(share * 100)}.png")
                         if name == "ordinary":
                             shots.append((f"{share:.0%}", shot))
                             texts.append(shot)
-                    scene.show_visualizer_preparation("", 0.0)
+                    scene.visualizer_surface.show_preparation("", 0.0)
                     way_out = until(lambda value: value <= 0.0)
                     if not (out / "fade.json").exists():
                         (out / "fade.json").write_text(json.dumps({"in": way_in, "out": way_out}))

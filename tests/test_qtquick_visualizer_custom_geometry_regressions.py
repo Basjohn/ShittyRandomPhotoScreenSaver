@@ -12,6 +12,7 @@ from PySide6.QtCore import QPoint, QRect
 
 from rendering.custom_layout_session import CustomLayoutKey, CustomLayoutSessionItem
 from rendering.quick.custom_layout_owner import QuickCustomLayoutOwner, _DisplayBinding
+from tests._display_manager_doubles import visualizer_surface_double
 
 
 class _Settings:
@@ -21,28 +22,27 @@ class _Settings:
 
 class _Scene:
     def __init__(self, identity=None, events=None) -> None:
-        self.visualizer_render_identity = identity
         self.events = [] if events is None else events
         self.discarded = []
+        self.visualizer_surface = visualizer_surface_double(
+            render_identity=identity, hand_to=lambda target: self.events.append(("transfer", target)))
 
     def set_custom_layout_guides(self, *, vertical=(), horizontal=()):
         return None
 
-    def discard_unowned_visualizer_admission(self):
-        identity = self.visualizer_render_identity
+    def discard(self):
+        """What its runtime does to it when nobody owns what it draws."""
+        identity = self.visualizer_surface.render_identity
         self.events.append(("discard", identity))
         self.discarded.append(identity)
-        self.visualizer_render_identity = None
+        self.visualizer_surface.render_identity = None
         return identity
-
-    def transfer_visualizer_to(self, target) -> None:
-        self.events.append(("transfer", target))
 
 
 class _Unit:
     def __init__(self, scene, *, visualizer_owner=None, screen_index=0) -> None:
         self.screen_index = screen_index
-        self.runtime = SimpleNamespace(scene_controller=scene)
+        self.runtime = SimpleNamespace(scene_controller=scene, discard_unowned_visualizer_admission=scene.discard)
         self.visualizer_owner = visualizer_owner
 
 
@@ -177,7 +177,7 @@ def test_visualizer_transfer_discards_manager_proven_orphan_target_before_live_m
 
     assert target_scene.discarded == ["old-activation"]
     assert events[0] == ("discard", "old-activation")
-    assert events[1] == ("transfer", target_scene)
+    assert events[1] == ("transfer", target_scene.visualizer_surface)
     assert events[2] == ("manager", target_unit)
     assert current["unit"] is target_unit
 
@@ -242,5 +242,5 @@ def test_visualizer_transfer_requires_source_unit_to_own_lifecycle_before_mutati
         layout._transfer_visualizer_display_transaction(source_scene, target_scene)
 
     assert target_scene.discarded == []
-    assert target_scene.visualizer_render_identity == "old-activation"
+    assert target_scene.visualizer_surface.render_identity == "old-activation"
     assert source_scene.events == []

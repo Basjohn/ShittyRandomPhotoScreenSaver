@@ -75,7 +75,7 @@ def test_visualizer_custom_transfer_retargets_same_owner_publication(qt_app) -> 
         source.admit_visualizer_input(double_click=admission, middle_click=middle_admission,
                                       volume_wheel=lambda _step: True)
 
-        source.scene_controller.transfer_visualizer_to(target.scene_controller)
+        source.scene_controller.visualizer_surface.hand_to(target.scene_controller.visualizer_surface)
         assert owner.set_host(target) is True
         assert owner.host is target
         second = resolve_visualizer_presentation(
@@ -88,8 +88,8 @@ def test_visualizer_custom_transfer_retargets_same_owner_publication(qt_app) -> 
         owner.place.apply_presentation(second)
 
         assert source.scene_controller.visualizer_surface.item.render_identity is None
-        assert target.scene_controller.visualizer_item is not None
-        assert target.scene_controller.visualizer_item.presentation is second
+        assert target.scene_controller.visualizer_surface.item is not None
+        assert target.scene_controller.visualizer_surface.item.presentation is second
         assert target.scene_controller.visualizer_surface._double_click is admission
         assert (
             target.scene_controller.visualizer_surface._middle_click
@@ -118,7 +118,7 @@ def test_visualizer_custom_transfer_retargets_same_owner_publication(qt_app) -> 
         current = target
         shells = [runtime.scene_controller.visualizer_surface.item for runtime in (source, target)]
         for destination in (source, target, source, target):
-            current.scene_controller.transfer_visualizer_to(destination.scene_controller)
+            current.scene_controller.visualizer_surface.hand_to(destination.scene_controller.visualizer_surface)
             assert owner.set_host(destination)
             owner.place.apply_presentation(second)
             assert all(isValid(obj) for obj in protected), "transfer"

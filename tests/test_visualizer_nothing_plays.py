@@ -642,11 +642,11 @@ def test_without_a_card_what_is_drawn_darkens_and_nothing_around_it_does(qt_app,
             configure_offline_controller(controller, mode, settings=frozen_visualizer_settings(mode))
             identity = controller.begin_render_activation(engine_generation=engine.get_generation_id(),
                                                           activation_id=engine.get_activation_id())
-            scene.set_visualizer_render_source(controller.render_bridge, identity)
+            scene.visualizer_surface.bind_source(controller.render_bridge, identity)
             sync = QuickVisualizerPresentationSync(
                 controller, resolve_presentation=lambda: record,
-                commit_presentation=lambda drawn: scene.apply_visualizer_presentation(drawn, active=True),
-                request_present=scene.request_visualizer_present)
+                commit_presentation=lambda drawn: scene.visualizer_surface.apply_presentation(drawn, active=True),
+                request_present=scene.visualizer_surface.request_present)
             for frame in shipped_clip(1.0).frames[:60]:
                 clock[0] = frame.timestamp_us / 1e6
                 controller.playing = frame.playing
@@ -658,7 +658,7 @@ def test_without_a_card_what_is_drawn_darkens_and_nothing_around_it_does(qt_app,
             root = scene.visualizer_surface.shell
             assert not root.property("cardShellEnabled")
             playing = picture(lambda: True)
-            scene.set_visualizer_quiet(True, 0.0)
+            scene.visualizer_surface.set_quiet(True, 0.0)
             quiet = picture(lambda: float(root.property("quietShade")) >= float(root.property("quietDim")) - 1e-3)
             controller.close_render_admission()
     finally:

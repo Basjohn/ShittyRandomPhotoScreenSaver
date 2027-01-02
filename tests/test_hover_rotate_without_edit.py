@@ -89,7 +89,7 @@ class _Stack:
         self.owner.bind(engine_generation=1, activation_id=1)
         self.drawn()
         self.owner._started = True       # the live promotion's liveness gate (no logical runtime runs here)
-        self.scene.set_visualizer_startup_reveal_opacity(1.0)
+        self.scene.visualizer_surface.set_startup_reveal_opacity(1.0)
         self.takeover_owner = None
         if expanded:
             self._expand()
@@ -145,7 +145,7 @@ class _Stack:
     def drawn(self):
         self.owner.full_display.reapply()      # one publication edge (no logical runtime runs here)
         self.qt_app.processEvents()
-        return self.scene.visualizer_item.presentation
+        return self.scene.visualizer_surface.item.presentation
 
     def committed_rotation(self) -> dict:
         from rendering.quick.custom_layout_hydration import resolve_visualizer_custom_entry

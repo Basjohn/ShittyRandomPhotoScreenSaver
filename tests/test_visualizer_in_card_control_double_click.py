@@ -23,9 +23,9 @@ LEFT = Qt.MouseButton.LeftButton
 def admitted_card(production_card):
     card = production_card
     cycles = []
-    card.scene.admit_visualizer_input(middle_click=None, volume_wheel=None,
+    card.scene.visualizer_surface.admit_input(middle_click=None, volume_wheel=None,
                                       double_click=QuickVisualizerDoubleClickAdmission(
-        region_contains=card.scene.visualizer_contains_scene_position,
+        region_contains=card.scene.visualizer_surface.contains_scene_position,
         is_active=lambda: True,
         cycle_mode=lambda: cycles.append(1)))
     card.cycles = cycles
@@ -72,7 +72,7 @@ def test_a_double_click_on_an_in_card_control_never_cycles_the_mode(admitted_car
     card = admitted_card
     control = _control(card, object_name)
     p = control.mapToScene(QPointF(control.width() / 2, control.height() / 2))
-    assert card.scene.visualizer_contains_scene_position(p)      # the control sits inside the card's region
+    assert card.scene.visualizer_surface.contains_scene_position(p)      # the control sits inside the card's region
     requests = []
     getattr(card.scene._visualizer_controls, signal).connect(lambda *_a: requests.append(1))
     _double_click(card, p)

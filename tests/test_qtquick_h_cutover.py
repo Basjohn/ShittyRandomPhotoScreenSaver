@@ -1471,7 +1471,7 @@ def test_runtime_binds_visualizer_render_source_with_exact_identity(qt_app) -> N
         assert identity.activation_id == 7
         assert identity.mode_id == "bubble"
         # The retained scene item now owns exactly that activation identity.
-        assert runtime.scene_controller.visualizer_render_identity == identity
+        assert runtime.scene_controller.visualizer_surface.render_identity == identity
     finally:
         runtime.close_runtime()
         factory.deleteLater()
