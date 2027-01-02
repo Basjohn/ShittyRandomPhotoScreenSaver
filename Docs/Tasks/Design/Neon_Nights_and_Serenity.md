@@ -112,7 +112,7 @@ the lead. Keep unrelated work moving during builds, captures and review. All pat
   | Lit rain in the water | Alley's `litRain`: a shaft under each lamp, lit windows, a post's wet edge, all seen in the water | Empty. These are the mock's faint upright lines in the dark |
   | Thin wet lines | Alley's `softAt`: they climb without steps | 0 everywhere |
   | Drops on steel | Corner's `beads`, alley's `beads_`, `drops_`, `beadsAlong` | Its own `wetted`; compare |
-  | How light falls on things | `TRACE_GLSL`: matter has colour, roughness and relief, and every lamp's light is traced to it and on by two more hops | Painted on by formula: [out](#light-is-traced) |
+  | How light falls on things | Corner: matter times relief times light (`rake`), two unseen fills, nothing that asks the eye | Soft blobs that ask the eye: [out](#light-is-traced) |
   | Wet walls | Corner's `stonework`, `spalls`, `pits`, soaked runs; alley's bricks | Its own render, accepted near by; compare the right-hand house |
   | Lit window | `concrete_window`: beat, figure, glow on wall and water, never white | In use at the lower right window |
   | Lamps and sparks, long waves, moving view, VRS on dry edges | Shared passes with their rulings | In use; waves come back with the water |
@@ -185,22 +185,43 @@ the lead. Keep unrelated work moving during builds, captures and review. All pat
   <a id="light-is-traced"></a>**Of the third stage** (operator, the same day: "The entire right wall of the neon night is
   still terrible quality, the windows, the neon light, the wall texture and the METAL SHUTTERS. Like I said, it will
   keep giving the same failures"). The lead's pictures, mock on the left, lie in `third/` of the folder named above.
-  **The cause is the method.** Preset 1 and 2 give a wall its colour, roughness and relief, and the tracer
-  (`TRACE_GLSL`) lets the lamps' light fall on it and bounce. Neon's walls are nearly black and have their light
-  *painted* on by formula (`s.glow` from `lightsAt`, `wetWall`, `laths`): blobs placed by hand, noise for a glint. A
-  painting of light is wrong in a new way each time. It was done because the tracer knows a lamp only as a ball, and a
-  ball can neither be a tube nor a window. So:
+  **The cause is the method.**
+  All three streets paint some light onto things (`s.glow`), Preset 2 nearly all of it. But Preset 1 paints matter
+  *times relief times light*, so every pit has a lit and a dark side; neither preset lets painted light depend on where
+  the eye is; and both keep two of the eight lamps as unseen fills. Neon painted soft blobs by hand, mirrored by
+  formulas that ask the eye, on walls no lamp of its own reached: soft, wrong in a new way each time, and false as soon
+  as the view turns. (The page first said that the other two leave all light to the tracer. They do not: [code audit of
+  2 January](#order-after-the-method-audit).) So:
 
-  1. **The tracer learns two shapes of light,** a tube and a lit pane, beside the ball. Preset 1 and 2 keep theirs and
-     their pictures, to the pixel.
-  2. **Nothing upright shines by itself** but what is a light: tube, bulb, panes, signs, tail lights, the tower's
-     windows. Every other `s.glow` goes, with `lightsAt`, `laths` and the blobs. Where the mock has light that no lamp
-     there explains, an unseen lamp of a real size is put there, and the tracer does the rest. A test refuses a glow on
-     walls, laths, pipes, boxes and frames.
-  3. **Form first, then light, then matter, then water,** each judged by the lead before the next begins: the wall in
-     plain grey under its true lights; then render and metal, dry; then wet, with drops that are small lenses in the
-     relief. A fault is found in the stage that makes it and is never covered by the next.
+  1. **The right wall is lit by the tracer alone,** which learns two shapes of light beside the ball, a tube and a lit
+     pane. That is new work and no proven way; it earns its place by the picture and the cost. Its first stage did by
+     the picture: plain grey render under the tube measures like the mock. If a later stage cannot, Preset 1's way
+     takes its place: `s.colour * rake`, without the eye. Preset 1 and 2 keep their pictures, to the pixel.
+  2. **On that wall nothing shines by itself** but what is a light. Where the mock has light that no lamp there
+     explains, an unseen lamp of a real size is put there.
+  3. **Form first, then light, then matter, then water,** each judged by the lead before the next begins. A fault is
+     found in the stage that makes it and is never covered by the next.
   4. The right wall comes alone and first. What it teaches goes to the left side, the lamp and the far end.
+
+  <a id="order-after-the-method-audit"></a>**What is put right, in this order** (audit of Neon's code against Preset 1
+  and 2, 2 January: `.artifacts/evidence/audits/code/20270102_neon_method/`, with every line named). What mirrors or
+  shows the rest comes after it:
+
+  1. *Right wall* (running). Then its drops by the alley's `beads_` and `drops_`, its edges by `edgesAt` and `softAt`:
+     four ways of its own to draw one water go, but for the strings.
+  2. *The base, without look work:* paler colours for the lamps (a Studio colour multiplied a channel by 13); tail
+     lights become far lights, and their two lamps unseen fills; `lapLight` and `kerbShine` weigh lamps by place and
+     direction, not by their present light (dimming one window brightened the slabs); the large panes get the window's
+     cap. Then Preset 1 and 2 are compared to the pixel and the cost measured: not done since the floor was joined.
+  3. *Left side with the lamp:* pipes and arm as Preset 2's post (`concrete_alley.py`: an edge's thread, pits, wear, all
+     from the relief), nothing that asks the eye. The red test of the view in motion turns green here.
+  4. *Far end with the air:* torn, drifting mist and spray as in the other two, a darker ground. Neon's is still and
+     even.
+  5. *Floor:* level breaks in the columns (`GAPS` eats one side of them), the chop never calmed below half (`CALM` made
+     them smooth), a limit on the long waves as both others have; kerb and slab from the corner's own functions.
+  6. *Falling rain.* It is milky because the picture behind it is: two lamps over the vanishing point light the whole
+     middle (`CATCHES`), and the threads show a bright, even haze.
+  7. Kerb beads and drips in a pass of their own, and `STANDING` in the shared texts as named values.
 
   Each part takes the other two presets' way first ([the list](#done-before)) and is then brought to the mock. A part is
   done when its 3x crop stands beside the mock's without an excuse, in all three rainfalls and both modest turns.
