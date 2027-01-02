@@ -274,6 +274,7 @@ class SpecPage:
 
     def _enable(self, widget: QWidget, on: bool) -> None:
         widget.setEnabled(on)
+
     def _add(self, key: str, field: Field) -> QWidget:
         self._fields[key] = field
         return field.widget
@@ -401,9 +402,11 @@ class SpecPage:
         section = self.spec.section_id
         values = self._values(self._store.values(section), self._store.defaults(section))
         self._showing = True
-        for key, field in self._fields.items():
-            field.show(values[key])
-        self._showing = False
+        try:
+            for key, field in self._fields.items():
+                field.show(values[key])
+        finally:                                                # or what a hand does from then on would be told to nobody
+            self._showing = False
         self._stands = self.said()
         self._switched()
         self._follow_rules()

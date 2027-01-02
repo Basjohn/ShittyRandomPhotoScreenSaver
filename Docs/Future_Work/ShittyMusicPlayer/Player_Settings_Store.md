@@ -281,7 +281,9 @@ stands beside the first. The reason is the second program: two that write one fi
   `spec_page.py`. Needs nothing of the music's process. *Proof:* every widget's page, its reading and what the close of
   Settings renews are the same (`test_widget_specs.py` and its neighbours); the new module loads neither Qt nor anything
   of a widget, and the control is an import put back.
-- [~] **B-core. [The core build](#the-core-build-before-b).** Needs nothing either. Written; a green build is missing.
+- [x] **B-core. [The core build](#the-core-build-before-b).** Needs nothing either. On main since 2 January with its
+  modules for both systems; what [its audit](#after-the-audit-of-the-core) found waits for one more build before B3.
+
 - [~] **B1. The store alone,** without a process: table, defaults, file, versions, devices. After B0. *Proof:* a write
   killed in the middle leaves the old or the new file; an unknown key, field and value survive a change of another key;
   a newer form is untouched to the byte; a broken file is put aside and not overwritten; a device by a name with dots,
@@ -289,7 +291,17 @@ stands beside the first. The reason is the second program: two that write one fi
   `tests/test_player_settings.py` (the table, and its limits asked of the audio core),
   `tests/test_player_settings_store.py`. The equalizer presets come with the panel that needs them; what stands beside
   the known fields survives already.
-- [ ] **B2. Its words and the window's copy.** After stage A is merged, and B1. *Proof:* two windows, one drags and the
+- [ ] **B2. Its words and the window's copy.** After stage A is merged, and B1.
+
+  First the store itself, by its audit (2 January; file, line and trial in
+  `.artifacts/evidence/audits/player/20270102_settings_b0_b1/`): a file that another program holds at the start is read
+  again when it is free, and what was changed meanwhile goes on top of it; a write that is failing at the end is tried
+  once more; a huge number or a value nested a thousand deep puts the file aside and never keeps the player from
+  starting; Undo brings back a device that made room for the 65th; a device keeps its name through Undo and Redo; of two
+  rows of one device Reset takes both; the guards that walk the app's tables walk `smp/settings` too. Only the process's
+  lock protects the file, so it is read after the lock is taken, and `store.save()` comes before `Kept.close()`.
+
+  *Proof:* two windows, one drags and the
   other sees it move; the one that drags is killed, and the stored value is heard again; two drag the same key, and one
   sets it in the other's drag; fifty steps make one write; an Undo after another hand's change is refused and changes
   nothing; of ten keys to revert the one another hand changed is left and named; a value out of range is refused; a
@@ -299,4 +311,7 @@ stands beside the first. The reason is the second program: two that write one fi
   is found; the table arrives whole before the first press. What a device nobody has seen starts with is the core's own
   proof.
 - [ ] **B4. The pages,** with step 7: the Settings dialog reads this table as it reads a widget's, search included, and
-  Undo and Revert take its steps. *Proof:* typing in the search starts no process; a page built unseen sends nothing.
+  Undo and Revert take its steps. Three things its interface lacks today (audit, 2 January): it knows no device;
+  `before` in `PageStore.done` is each tick's value and what the control can show, never what was stored, so it goes and
+  the answer to `set` says it; and `show()` moves a slider that a hand is holding. *Proof:* typing in the search starts
+  no process; a page built unseen sends nothing.

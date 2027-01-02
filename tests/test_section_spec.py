@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -107,6 +108,19 @@ def test_a_page_of_anybodys_shows_what_its_store_has_and_tells_it_what_a_hand_di
     page.field("size").show(8)
     inner.field("name").show("Grace")
     assert store.told == [("outer", "size", 4, 7), ("outer", "size", 7, 8), ("in.ner", "name", "Ada", "Grace")]
+
+
+def test_a_page_whose_showing_fails_once_still_tells_what_a_hand_did(page):
+    def breaks(_value):
+        raise RuntimeError("one control cannot show it")
+
+    size = page.field("size")
+    page._fields["size"] = replace(size, show=breaks)
+    with pytest.raises(RuntimeError):
+        page.show()
+    page._fields["size"] = size
+    page.field("size").show(7)
+    assert page._store.told == [("outer", "size", 4, 7)]
 
 
 def test_what_the_page_shows_by_itself_is_no_hands_doing(page):
