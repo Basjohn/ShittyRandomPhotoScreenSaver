@@ -177,7 +177,7 @@ def test_two_artists_may_share_a_key_and_a_name_of_nothing_has_none():
 def test_a_list_stands_as_a_listener_expects():
     expected = [
         "!!!", "?", "❤ love", "2 Unlimited", "007", "9", "10 Years", "50 Cent", "99 Luftballons", "1999",
-        "ABBA", "abba", "AC/DC", "Ævi", "The Beatles", "“Heroes”", "A Perfect Circle", "Queen", "An Tir", "Vol. 2", "Vol. 10", "Zoë",
+        "ABBA", "abba", "AC/DC", "Ævi", "An Albatross", "An Nhiên", "The Beatles", "“Heroes”", "A Perfect Circle", "Queen", "Vol. 2", "Vol. 10", "Zoë",
         "Άννα", "Βίκυ", "Ёлка", "Жанна", "И", "Їжак", "Йога", "Кино", "Ђорђе" and "Яна", "שיר", "أغنية", "پری", "ترانه",
         "हिन्दी", "เกม", "เพลง", "มา", "სიმღერა", "ዘፈን", "ចម្រៀង",
         "ガス", "かんな", "キャンディ", "ラーメン", "らじお", "夜空", "𠮷野家", "가수", "사랑",

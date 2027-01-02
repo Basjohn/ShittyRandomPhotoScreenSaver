@@ -278,10 +278,10 @@ tags, rating, mood, MusicBrainz numbers, whether there are lyrics.
   (question)`; an empty question means everything. The module does not part a credit ("feat.", a comma) and does not
   take version words from a title: for that one has to know the library's other names, so it is L3's.
 - **The order:** signs, numbers by their value, Latin, Greek, Cyrillic, Armenian, Hebrew, Arabic, India, Thai and its
-  neighbours, Georgian, Ethiopic, Khmer, kana, Chinese, Korean. "The", "A" and "An" at the beginning do not count;
-  "Die", "La" and "Los" do, for they are words in other languages ("Die Another Day"). The file's sort tag decides where
-  there is one: without it a Japanese name stands by its first sign, a Chinese one by radical and strokes, never by its
-  sound.
+  neighbours, Georgian, Ethiopic, Khmer, kana, Chinese, Korean. "The", "A" and, before a vowel, "An" at the beginning do
+  not count; "Die", "La" and "Los" do, for they are words in other languages ("Die Another Day"). The file's sort tag
+  decides where there is one: without it a Japanese name stands by its first sign, a Chinese one by radical and strokes,
+  never by its sound.
 - **Every language and every sign works,** in tags, file names, search, sorting, groups, bookmarks, lists and exports
   (operator, 2 January 2027). Names are kept as they were written and only the keys are folded. Languages without spaces
   between words (Thai, Lao, Khmer, Burmese) are searched sign by sign like Chinese and Japanese; Korean by its
@@ -291,8 +291,8 @@ tags, rating, mood, MusicBrainz numbers, whether there are lyrics.
   `categories`): SQLite's own choice cut Hindi, Tamil, Bengali, Thai, Khmer and Burmese words at their vowel signs and
   found no emoji (tried on 30 names, `.artifacts/evidence/audits/player/20270102_library/trials/every_script.txt`).
   Before that the module brings every text into one form, so that é is one sign however it was written. One table of
-  names from every script, with emoji (`tests/_names_of_every_script.py`), goes through every door: tag, file name, pipe, search, sort, list, playlist
-  file, export.
+  names from every script, with emoji (`tests/_names_of_every_script.py`), goes through every door: tag, file name,
+  pipe, search, sort, list, playlist file, export.
 - **Artists and albums are rows that last:** pictures and hearts hang on them. Which spellings are one artist the module
   decides ([the rules](Library.md#52-artwork-and-metadata)), and the listener's "Join These Artists" and "These Are Two"
   stand above it. A join changes no file and can be taken back.

@@ -225,7 +225,8 @@ def key(name: str) -> str:
 
 # -- The order ----------------------------------------------------------------------------------------------------------
 
-_ARTICLE_BEFORE = re.compile(r"\A\W*(?:the |an? (?=\S\S))(?=.*\w)")
+#: "An" is one only where English needs it: An Nhiên is somebody's name.
+_ARTICLE_BEFORE = re.compile(r"\A\W*(?:the |a (?=\S\S)|an (?=[aeiouh]\S))(?=.*\w)")
 _ARTICLE_BEHIND = re.compile(r"(?<=\w), ?(?:the|an?)$")
 _NUMBER = re.compile("[0-9]+")
 _LONG_KANA = re.compile("([ァ-ヺ])(ー+)")
