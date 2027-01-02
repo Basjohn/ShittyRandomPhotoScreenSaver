@@ -24,14 +24,14 @@ constexpr std::chrono::milliseconds kPatience { 250 }; // of the end: the fade, 
 
 // The sound stays in memory. A consent leads to a device, and so does a road, in the module that has it.
 struct Player {
-    explicit Player(const Format &fixed) : memory(new MemoryOutput(fixed)), output(memory) { }
+    Player(const Format &fixed, bool alone) : memory(new MemoryOutput(fixed, false, alone)), output(memory) { }
     Player(std::unique_ptr<Devices> devices, Consent consent)
         : output(std::make_unique<DeviceOutput>(std::move(devices), std::move(consent)))
     {
     }
     explicit Player(Road road)
         : press(std::move(road.press)),
-          output(std::make_unique<DeviceOutput>(std::move(road.devices), std::nullopt, road.volume))
+          output(std::make_unique<DeviceOutput>(std::move(road.devices), std::nullopt, road.volume, road.alone))
     {
     }
 
@@ -91,12 +91,13 @@ PyObject *endpointOf(const Endpoint &endpoint)
     return Py_BuildValue("(ssN)", endpoint.id.c_str(), endpoint.name.c_str(), flag(endpoint.raw));
 }
 
-PyObject *deviceOf(const OutputState &output)
+PyObject *deviceOf(const State &now)
 {
-    return Py_BuildValue("{s:s,s:s,s:N,s:N,s:s,s:N,s:s,s:K,s:L,s:N}", "id", output.device.c_str(), "name", output.name.c_str(),
-                         "alone", flag(output.alone), "raw", flag(output.raw), "effects", output.effects.c_str(), "ready", flag(output.ready), "trouble", output.trouble.text.c_str(), "gaps",
+    const OutputState &output = now.output;
+    return Py_BuildValue("{s:s,s:s,s:N,s:N,s:s,s:s,s:N,s:s,s:K,s:L,s:N,s:N,s:i}", "id", output.device.c_str(), "name", output.name.c_str(),
+                         "alone", flag(output.alone), "raw", flag(output.raw), "effects", output.effects.c_str(), "naming", output.naming.c_str(), "ready", flag(output.ready), "trouble", output.trouble.text.c_str(), "gaps",
                          static_cast<unsigned long long>(output.gaps), "delay", static_cast<long long>(output.delay), "all",
-                         listOf(output.devices, endpointOf));
+                         listOf(output.devices, endpointOf), "known", flag(now.known), "later", now.later);
 }
 
 // What a word means. False: nothing, and Python has the error.
@@ -268,38 +269,58 @@ bool measuredOf(PyObject *record, Loudness &measured, std::vector<uint8_t> &line
     return true;
 }
 
+// What holds for one device. Whatever its numbers are, the core looks at all rows together and refuses all or none.
+bool rowOf(PyObject *record, DeviceRow &row)
+{
+    static const char *const known[] = { "device", "volume", "raw", "alone", "speakers", "later", nullptr };
+    const char *device = "";
+    PyObject *speakers = Py_None;
+    int raw = 0, alone = 0;
+    row.volume = -1.0; // refused, so that it cannot be forgotten
+    if (!entriesOf(record, "what holds for a device", "|sdppOi:device", known, &device, &row.volume, &raw, &alone, &speakers, &row.later))
+        return false;
+    row.device = device, row.raw = raw != 0, row.alone = alone != 0;
+    return speakers == Py_None || roomOf(speakers, row.speakers);
+}
+
 PyObject *command(PyObject *self, PyObject *args, PyObject *names)
 {
-    static const char *known[] = { "number", "kind", "track", "frame", "path", "level", "on", "device", "alone", "after", "gain",
-                                   "preamp", "join", "seconds", "press", "equalizer", "speakers", "measured", "night", "raw", "voice", nullptr };
+    static const char *known[] = { "number", "kind", "track", "frame", "path", "level", "on", "device", "after", "gain",
+                                   "preamp", "join", "seconds", "press", "equalizer", "measured", "night", "voice", "devices", "other", nullptr };
     unsigned long long number = 0, track = 0, after = 0;
     long long frame = 0;
     const char *kind = nullptr, *device = "", *gain = kLevelings[0], *join = kJoins[0];
-    PyObject *path = Py_None, *equalizer = Py_None, *speakers = Py_None, *record = Py_None;
+    PyObject *path = Py_None, *equalizer = Py_None, *record = Py_None, *rows = Py_None, *other = Py_None;
     double level = -1.0; // refused, so that it cannot be forgotten
-    int on = 0, alone = 0, press = 0, night = 0, raw = 0, voice = 0;
+    int on = 0, press = 0, night = 0, voice = 0;
     Wishes wishes;
     Loudness measured;
     std::vector<uint8_t> line, sung;
-    if (!PyArg_ParseTupleAndKeywords(args, names, "Ks|KLOdpspKsdsdpOOOppp:command", const_cast<char **>(known), &number, &kind, &track,
-                                     &frame, &path, &level, &on, &device, &alone, &after, &gain, &wishes.more, &join,
-                                     &wishes.seconds, &press, &equalizer, &speakers, &record, &night, &raw, &voice))
+    if (!PyArg_ParseTupleAndKeywords(args, names, "Ks|KLOdpsKsdsdpOOppOO:command", const_cast<char **>(known), &number, &kind, &track,
+                                     &frame, &path, &level, &on, &device, &after, &gain, &wishes.more, &join,
+                                     &wishes.seconds, &press, &equalizer, &record, &night, &voice, &rows, &other))
         return nullptr;
     wishes.night = night != 0;
     wishes.voice = voice != 0;
     static constexpr const char *kKinds[] = { "track", "play", "pause", "seek", "stop", "volume", "mute", "output", "next", "sound", "ring",
-                                              "measured" };
+                                              "measured", "devices" };
     Command::Kind which {};
     if (!meant(kind, kKinds, "command", which) || !meant(gain, kLevelings, "gain", wishes.leveling)
         || !meant(join, kJoins, "join", wishes.join) || (equalizer != Py_None && !equalizingOf(equalizer, wishes.equalizer))
-        || (speakers != Py_None && !roomOf(speakers, wishes.room)) || (record != Py_None && !measuredOf(record, measured, line, sung)))
+        || (record != Py_None && !measuredOf(record, measured, line, sung)))
         return nullptr;
     if (press && which != Command::Kind::Play) {
         PyErr_SetString(PyExc_ValueError, "a press is one on Play");
         return nullptr;
     }
-    Command order { number, which, track, frame, nullptr, level, on != 0, 
-                    { .device = device, .alone = alone != 0, .raw = raw != 0 }, after, wishes, measured, std::move(line), std::move(sung) };
+    std::shared_ptr<DeviceTable> table;
+    if (which == Command::Kind::Devices) {
+        table = std::make_shared<DeviceTable>();
+        if (!rowOf(other, table->other) || !everyOf(rows == Py_None ? nullptr : rows, [&](PyObject *row) { return rowOf(row, table->rows.emplace_back()); }))
+            return nullptr;
+    }
+    Command order { number, which, track, frame, nullptr, level, on != 0, device, after, wishes, measured, std::move(line), std::move(sung),
+                    std::move(table) };
     if (path != Py_None) {
         PyObject *bytes = nullptr; // the name as the system has it, so that every file can be named
         if (!PyUnicode_FSConverter(path, &bytes))
@@ -336,7 +357,7 @@ PyObject *state(PyObject *self, PyObject *)
             kPhases[size_t(now.phase)], "track", static_cast<unsigned long long>(now.track), "format", formatOf(now.format),
             "frames", static_cast<long long>(now.frames), "waiting", flag(now.waiting), "open", flag(now.open), "output",
             formatOf(now.given),
-            "device", deviceOf(now.output), "volume",
+            "device", deviceOf(now), "volume",
             now.volume, "muted", flag(now.muted), "sound", wishesOf(now.wishes), "gain", gainOf(now.gain), "next",
             static_cast<unsigned long long>(now.next), "pure", flag(now.pure), "clock", clockOf(now.clock), "segments",
             listOf(now.segments, segmentOf), "results", listOf(now.results, resultOf), "gaps", listOf(now.gaps, gapOf),
@@ -416,15 +437,21 @@ bool consentOf(PyObject *record, Consent &consent)
 
 PyObject *create(PyTypeObject *type, PyObject *args, PyObject *names)
 {
-    static const char *known[] = { "rate", "channels", "consent", "listener", "app", "volume", nullptr };
+    static const char *known[] = { "rate", "channels", "consent", "listener", "app", "volume", "alone", "name", "icon", "group",
+                                   nullptr };
     unsigned int rate = 0, channels = 2;
     PyObject *record = Py_None;
     int listener = 0;
-    const char *app = nullptr;
+    const char *app = nullptr, *name = nullptr, *icon = "", *group = "";
+    int alone = 0;
     double volume = -1.0;
-    if (!PyArg_ParseTupleAndKeywords(args, names, "|IIOpzd:Engine", const_cast<char **>(known), &rate, &channels, &record, &listener,
-                                     &app, &volume))
+    if (!PyArg_ParseTupleAndKeywords(args, names, "|IIOpzdpzss:Engine", const_cast<char **>(known), &rate, &channels, &record, &listener,
+                                     &app, &volume, &alone, &name, &icon, &group))
         return nullptr;
+    if (alone && (app || record != Py_None)) {
+        PyErr_SetString(PyExc_ValueError, app ? "an app's sounds never have a device for themselves" : "a consent says by itself whether a device may be used alone");
+        return nullptr;
+    }
     if ((listener && !roadsOf.listener) || (app && !roadsOf.app)) {
         PyErr_SetString(PyExc_ValueError, "this module has no such way to a device");
         return nullptr;
@@ -455,10 +482,10 @@ PyObject *create(PyTypeObject *type, PyObject *args, PyObject *names)
     auto *player = new (&reinterpret_cast<EngineObject *>(self)->player) std::shared_ptr<Player>();
     try {
         if (record == Py_None && !listener && !app) {
-            *player = std::make_shared<Player>(fixed);
-        } else if (auto devices = systemDevices(app ? Program { app, false } : Program {})) {
+            *player = std::make_shared<Player>(fixed, alone != 0);
+        } else if (auto devices = systemDevices({ app ? app : name ? name : Program {}.name, app == nullptr, icon, group })) {
             *player = app        ? std::make_shared<Player>(roadsOf.app(std::move(devices), volume))
-                      : listener ? std::make_shared<Player>(roadsOf.listener(std::move(devices)))
+                      : listener ? std::make_shared<Player>(roadsOf.listener(std::move(devices), alone != 0))
                                  : std::make_shared<Player>(std::move(devices), std::move(consent));
         } else {
             PyErr_SetString(PyExc_RuntimeError, "this system gives no way to its sound devices");
@@ -485,9 +512,8 @@ void destroy(PyObject *self)
 
 PyMethodDef methods[] = {
     { "command", reinterpret_cast<PyCFunction>(reinterpret_cast<void (*)()>(command)), METH_VARARGS | METH_KEYWORDS,
-      "command(number, kind, track=0, frame=0, path=None, level=-1, on=False, device='', alone=False, after=0, gain='off',\n"
-      "preamp=0, join='gapless', seconds=0, press=False, equalizer=None, speakers=None, measured=None, night=False,\n"
-      "raw=False):\n"
+      "command(number, kind, track=0, frame=0, path=None, level=-1, on=False, device='', after=0, gain='off', preamp=0,\n"
+      "join='gapless', seconds=0, press=False, equalizer=None, measured=None, night=False, voice=False, devices=None, other=None):\n"
       "play, pause, stop, or\n"
       "- track (track, path, frame, measured). Without a path: the one with this number that follows already;\n"
       "- next (track, path, after, on, measured): it follows the track after, in place of all that followed that before. on:\n"
@@ -501,35 +527,45 @@ PyMethodDef methods[] = {
       "  over to it;\n"
       "- seek (frame, and track if no other one is meant);\n"
       "- volume (level, 0 to 1, what every number is multiplied by; it grows louder by 20 dB a second at most, whoever asks\n"
-      "  for it), mute (on);\n"
-      "- sound (gain: off, track or album; preamp: dB on top of it; join: gapless, fade or crossfade; seconds of a fade;\n"
-      "  equalizer: None or dict(sliders=[], bands=[], pregain=None), all of it in dB. 10, 15 or 31 sliders, from low to high.\n"
-      "  A band is dict(kind=, frequency=, gain=, width=), a bell, low_shelf or high_shelf, its width in octaves. The gain\n"
-      "  before it all is, if it is None, as much less as the curve's highest point is more.\n"
+      "  for it; device: the one it is meant for. If that is not in use, only its row changes, and nothing of what is heard),\n"
+      "  mute (on);\n"
+      "- devices (devices, a list of rows, and other, a row for a device in none of them): what holds for each, in place of all\n"
+      "  that held before. A row: dict(device=, volume=, raw=False, alone=False, speakers=None, later=0). At most 64; one thing\n"
+      "  wrong in it refuses all of it. Only what changes for the device in use is heard: its volume, at once if it is lower\n"
+      "  and by 20 dB a second if it is higher, its speakers within 30 ms, and the other two open the device anew. The volume\n"
+      "  stands before the first frame on a device. One in no row gets that of other or the one in use, whichever is lower.\n"
+      "  raw: the sound goes past the system's effects, as an equalizer or a leveling of the loudness. It stays shared, and\n"
+      "  what the device itself does stays. The state's device says in raw whether it does, in effects why it cannot, and in\n"
+      "  all for each device, as the third entry, whether it offers that. One that does not plays as ever.\n"
+      "  alone: it is ours alone, if the engine was made with that leave. later: milliseconds, -500 to 500, by which the sound\n"
+      "  reaches the ear later than the device says: the clock goes by them, and no sound does.\n"
       "  speakers: None or dict(kind='', places={}, crossover=0, boosted=False, upmix='off', balance=0, crossfeed=0,\n"
-      "  mono=False, swapped=False), those of the device that is open. The kind is headphones, stereo, 2.1, 4.0, 5.1, 7.1, or\n"
+      "  mono=False, swapped=False). The kind is headphones, stereo, 2.1, 4.0, 5.1, 7.1, or\n"
       "  '' for what the device says. places: by a speaker's name (as state() names them) dict(level=0, distance=0,\n"
       "  there=True), in dB and in metres, 0 for one that nobody has measured. What lies below the crossover, in Hz, goes to\n"
       "  the bass speaker, or to the front pair if there is none. boosted: the amplifier makes that channel 10 dB louder.\n"
       "  upmix: off, everywhere or surround. balance: -1, all to the left, to 1. crossfeed: 0 to 1, with two speakers only.\n"
-      "  What that takes of the loudness comes back as far as the volume has room for it.\n"
+      "  What that takes of the loudness comes back as far as the volume has room for it;\n"
+      "- sound (gain: off, track or album; preamp: dB on top of it; join: gapless, fade or crossfade; seconds of a fade;\n"
+      "  equalizer: None or dict(sliders=[], bands=[], pregain=None), all of it in dB. 10, 15 or 31 sliders, from low to high.\n"
+      "  A band is dict(kind=, frequency=, gain=, width=), a bell, low_shelf or high_shelf, its width in octaves. The gain\n"
+      "  before it all is, if it is None, as much less as the curve's highest point is more.\n"
       "  night: inside a song loud places are turned down and quiet ones up, for listening at low volume. It is planned from\n"
       "  the song's line before anything is heard: one level for each section, which moves only where the song itself changes.\n"
       "  A song without a line has one level all the way. It comes and goes within a second;\n"
       "  voice: the leading voice is raised by one amount for the whole song, along the line that was measured of it. The song\n"
       "  is played 1.5 dB softer with it. Off or without a line, neither the lift nor the reduction applies.\n"
       "  All of it holds for this and every later song, and what is left out is as here;\n"
-      "- output (device, '' for wherever the system plays; alone, whether it is ours alone; raw, whether the sound goes past\n"
-      "  the system's effects, as an equalizer or a leveling of the loudness. It stays shared, and what the device itself does\n"
-      "  stays. The state's device says in raw whether it does, in effects why it cannot, and in all for each device, as the\n"
-      "  third entry, whether it offers that. One that does not plays as ever);\n"
+      "- output (device, '' for wherever the system plays);\n"
       "- ring (on): the sound for the Visualizers, in memory that every program of this user can read: every song at -18 LUFS,\n"
       "  if its loudness is known, whatever the listener gets. state()['ring'] has its name, '' for none, and smp.audio.ring\n"
       "  reads it. A stream that needs more of it gets one with another name.\n"
       "The number only rises; the answer comes with the state's results. press: this play is the listener's own press on Play,\n"
       "which opens a listener's engine's way to a device. To every other engine it means nothing." },
     { "state", state, METH_NOARGS,
-      "state() -> dict: everything about the engine at this moment. not_played: what of the track is there and is not played, known\n"
+      "state() -> dict: everything about the engine at this moment. volume: that of the device in use. Of the device known\n"
+      "says whether it has a row of its own, later its correction, which the clock has in it, and naming why the system does not\n"
+      "show the engine's name. not_played: what of the track is there and is not played, known\n"
       "as soon as it is open: 'width' where only the places of its sounds are heard and not how wide they are (HE-AAC v2), else ''. It is no fault, and no\n"
       "result tells of it." },
     { "event", event, METH_NOARGS,
@@ -546,13 +582,18 @@ PyMethodDef methods[] = {
 
 PyType_Slot slots[] = {
     { Py_tp_doc, const_cast<char *>(
-        "Engine(rate=0, channels=2, consent=None, listener=False, app=None, volume=-1): the player's engine, playing into\n"
+        "Engine(rate=0, channels=2, consent=None, listener=False, app=None, volume=-1, alone=False, name=None, icon='',\n"
+        "group=''): the player's engine, playing into\n"
         "memory. It opens no device. With a rate the output is like a shared device: 32 bit floats at that rate, for that many\n"
         "channels, whatever a track has. Without one it takes every track as it is.\n\n"
         "With a consent, somebody's agreement to this one run, it plays on the system's devices: dict(what=, most=, seconds=,\n"
         "alone=False), what is to be heard, how loud at most (dB of full scale, -40 or less), for how long, and whether a\n"
         "device may be taken from every other program.\n\n"
-        "listener: it plays on the system's devices, never alone, from the listener's first press on Play on (command, press),\n"
+        "alone: the leave to have a device for itself where a row says so, which silences every other program. The music's\n"
+        "process alone gives it. Without it such a row is refused when it comes to opening.\n\n"
+        "name, icon, group: what the system's list of volumes shows for every stream. Windows: the picture is a file and\n"
+        "perhaps a comma and its number there, the group a GUID in braces. Linux: a name of the icon theme, and an identity.\n\n"
+        "listener: it plays on the system's devices from the listener's first press on Play on (command, press),\n"
         "and every start begins at -40 dB. Only a player's own module does that; every other one refuses.\n\n"
         "app, volume: an app's name, and how loud its sound begins, from 0 to 1: it plays on the system's devices, never alone,\n"
         "when the app wants to. Only the module that the products carry does that; every other one refuses.") },

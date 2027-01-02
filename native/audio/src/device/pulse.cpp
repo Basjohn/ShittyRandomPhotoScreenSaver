@@ -83,6 +83,10 @@ public:
         pa_proplist *ours = pulse.proplist_new();
         if (program.music)
             pulse.proplist_sets(ours, PA_PROP_MEDIA_ROLE, "music");
+        if (!program.icon.empty() && pulse.proplist_sets(ours, PA_PROP_APPLICATION_ICON_NAME, program.icon.c_str()) < 0)
+            named_ = false;
+        if (!program.group.empty() && pulse.proplist_sets(ours, PA_PROP_APPLICATION_ID, program.group.c_str()) < 0)
+            named_ = false;
         context_ = pulse.context_new_with_proplist(pulse.mainloop_get_api(loop_), program.name.c_str(), ours);
         pulse.proplist_free(ours);
     }
@@ -95,6 +99,7 @@ public:
     Link(const Link &) = delete;
     Link &operator=(const Link &) = delete;
 
+    bool named() const { return named_; } // the server's library took all of what the program is called
     pa_context *context() const { return context_; }
     bool good() const { return PA_CONTEXT_IS_GOOD(pulse_.context_get_state(context_)); }
 
@@ -220,6 +225,8 @@ public:
         pulse_.stream_disconnect(stream_);
         pulse_.stream_unref(stream_);
     }
+
+    bool named() const override { return link_.named(); }
 
     Answer open(const std::string &server, const Setup &setup)
     {

@@ -5,6 +5,7 @@
 #include <exception>
 #include <new>
 #include <tuple>
+#include <utility>
 
 namespace srpss_audio {
 
@@ -23,7 +24,7 @@ auto shown(const State &state)
 {
     const OutputState &output = state.output;
     return std::tie(state.phase, state.track, state.codec, state.narrow, state.format, state.frames, state.waiting, state.open, state.given,
-                    output.device, output.name, output.alone, output.raw, output.effects, output.ready, output.trouble.text,
+                    output.device, output.name, output.alone, output.raw, output.effects, output.naming, state.known, state.later, output.ready, output.trouble.text,
                     output.devices, state.volume, state.muted, state.wishes, state.gain, state.equalized, state.highest, state.pregain, state.there,
                     state.staged, state.quieter, state.next, state.ring, state.pure, state.gaps);
 }
@@ -42,8 +43,6 @@ std::shared_ptr<Song> songOf(Command &command)
     learn(*song, command);
     return song;
 }
-
-bool isVolume(double level) { return level >= 0.0 && level <= 1.0; }
 
 Loudness filled(Loudness said, const Loudness &measured)
 {
@@ -123,9 +122,13 @@ void Engine::atOnce(const Command &command)
     if (command.number <= sent_)
         return; // carryOut() will refuse it
     sent_ = command.number;
-    if (command.kind == Command::Kind::Volume && isVolume(command.level))
-        render_.volume(command.level);
-    else if (command.kind == Command::Kind::Mute)
+    if (command.kind == Command::Kind::Volume) {
+        // A hand that turns down the loudspeakers while the headphones are in use never changes those.
+        if (isVolume(command.level) && (command.device.empty() || command.device == ears_)) {
+            render_.volume(command.level);
+            spoken_ = { command.number, turns_ };
+        }
+    } else if (command.kind == Command::Kind::Mute)
         render_.mute(command.on);
     else if (command.kind == Command::Kind::Pause || command.kind == Command::Kind::Play)
         render_.pause(command.kind == Command::Kind::Pause);
@@ -254,6 +257,8 @@ bool Engine::pass()
             listens_ = true;
         }
         output_.look();
+        if (!open_)
+            adopt(output_.device());
         reconcile();
         output_.look(); // it may have become another one just now
         if (deck_ && deck_->stage() == Deck::Stage::Open)
@@ -324,20 +329,30 @@ Reason Engine::carryOut(Command &command)
     if (command.kind == Kind::Volume || command.kind == Kind::Mute) {
         if (command.kind == Kind::Volume && !isVolume(command.level))
             return unsupported("A volume lies between 0 and 1.");
-        if (command.kind == Kind::Mute)
+        if (command.kind == Kind::Mute) {
             muted_ = command.on; // the sound follows it already
-        else
-            volume_ = command.level;
+            return {};
+        }
+        if (!command.device.empty()) {
+            auto table = std::make_shared<DeviceTable>(*table_);
+            table->turn(command.device, command.level, ears_);
+            table_ = std::move(table);
+        }
+        if (command.device.empty() || command.device == ears_) {
+            isSaid_ = true;
+            std::lock_guard lock(mutex_);
+            loud(command.level);
+        }
     } else if (command.kind == Kind::Output) {
-        return output_.route(command.route);
+        return output_.route(command.device);
+    } else if (command.kind == Kind::Devices) {
+        return admit(command);
     } else if (command.kind == Kind::Ring) {
         return share(command.on);
     } else if (command.kind == Kind::Sound) {
         const Wishes &wishes = command.wishes;
         if (!(std::abs(wishes.more) <= kMostMore && wishes.seconds >= 0.0 && wishes.seconds <= kMostSeconds))
             return unsupported("A gain is at most 24 dB, and a fade 12 seconds.");
-        if (Reason reason = refusal(wishes.room); reason.failed())
-            return reason;
         Curve drawn;
         const bool redraws = wishes.equalizer != wishes_.equalizer;
         if (Reason reason = redraws ? drawn.draw(wishes.equalizer) : Reason {}; reason.failed())
@@ -395,6 +410,59 @@ Reason Engine::carryOut(Command &command)
     } else {
         playing_ = command.kind == Kind::Play;
     }
+    return {};
+}
+
+// The volume of the device in use, from now on. Whoever calls it has the lock: the sound may already follow a newer command for
+// this device, and then it stays with that one.
+void Engine::loud(double level)
+{
+    volume_ = level;
+    if (spoken_.number <= last_ || spoken_.turn != turns_)
+        render_.volume(level);
+}
+
+// The sound belongs to this device now: how loud it is there and how late. That stands before its stream's first frame. One that
+// nobody has said anything of is never louder than what was heard before it, nor than the table allows such a one.
+void Engine::adopt(const std::string &device)
+{
+    if (device.empty() || device == ears_)
+        return;
+    std::string name = device; // before anything is changed: there may be no memory for it
+    const DeviceRow *const row = table_->find(device);
+    const double most = isTold_ ? table_->other.volume : volume_;
+    const double level = row ? row->volume : isSaid_ ? std::min(volume_, most) : most;
+    isSaid_ = isSaid_ || row || isTold_;
+    std::lock_guard lock(mutex_);
+    ears_.swap(name);
+    ++turns_;
+    loud(level);
+    render_.later(int64_t(table_->of(ears_).later) * 1000000);
+}
+
+// A new table. The device in use takes from it what is another number than before, and nothing of what was said since.
+Reason Engine::admit(Command &command)
+{
+    if (!command.table)
+        return unsupported("There is no table of devices.");
+    if (Reason reason = refusal(*command.table); reason.failed())
+        return reason;
+    output_.devices(command.table);
+    const std::shared_ptr<const DeviceTable> before = std::exchange(table_, std::move(command.table));
+    const bool isFirst = !std::exchange(isTold_, true);
+    if (ears_.empty())
+        return {};
+    const DeviceRow *const was = before->find(ears_), *const is = table_->find(ears_);
+    double level = volume_;
+    if (is && (!was || was->volume != is->volume))
+        level = is->volume;
+    else if (!is && isFirst)
+        level = isSaid_ ? std::min(volume_, table_->other.volume) : table_->other.volume;
+    isSaid_ = true;
+    std::lock_guard lock(mutex_);
+    if (level != volume_)
+        loud(level);
+    render_.later(int64_t(table_->of(ears_).later) * 1000000);
     return {};
 }
 
@@ -602,7 +670,7 @@ Reason Engine::share(bool on)
     return why;
 }
 
-SpeakerMap Engine::mapOf(const Deck &deck) const { return { deck.format(), format_, speakersOf(wishes_.room, format_) }; }
+SpeakerMap Engine::mapOf(const Deck &deck) const { return { deck.format(), format_, speakersOf(room(), format_) }; }
 
 // What the ear gets of a track.
 Gain Engine::gainFor(const Deck &deck, const SpeakerMap &map) const
@@ -674,8 +742,8 @@ Treatment Engine::treatment()
         equalizer_.reset();
     else if (!equalizer_ || equalizer_->rate != format_.rate)
         equalizer_ = std::make_shared<const Equalizer>(curve_, format_.rate);
-    if (!staging_ || staging_->room != wishes_.room || !fits(staging_->stream))
-        staging_ = std::make_shared<const Staging>(wishes_.room, format_);
+    if (!staging_ || staging_->room != room() || !fits(staging_->stream))
+        staging_ = std::make_shared<const Staging>(room(), format_);
     if (!wishes_.voice)
         lift_.reset();
     else if (!lift_ || !fits(lift_->stream))
@@ -706,7 +774,7 @@ std::vector<Cue> Engine::row()
             following_.erase(following_.begin() + ptrdiff_t(i));
             continue;
         }
-        if (!next.deck->ready() || (next.part == 0 && output_.likely(next.deck->format()) != format_))
+        if (!next.deck->ready() || (next.part == 0 && output_.likely(next.deck->format()).format != format_))
             break;
         cues.push_back(cue(next.deck, next.together));
         ++i;
@@ -717,9 +785,13 @@ std::vector<Cue> Engine::row()
 void Engine::openOutput()
 {
     try {
-        Reason reason = output_.open(deck_->format(), given_);
-        if (!reason.failed() && !fits(given_)) {
-            // It had said something else before. The sound is mixed once more, for what it says now.
+        Planned given;
+        Reason reason = output_.open(deck_->format(), given);
+        if (!reason.failed())
+            given_ = given.format;
+        if (!reason.failed() && (!fits(given_) || given.device != device_)) {
+            // It had said something else before, or is another one by now. The sound is mixed once more, for what it says now and
+            // for the speakers that stand there.
             output_.close();
             if (surprises_ + 1 < kMostSurprises) {
                 from_ = place();
@@ -736,6 +808,7 @@ void Engine::openOutput()
             report(Result::Kind::OutputFailed, deck_->song()->id(), std::move(reason));
             return;
         }
+        adopt(given.device);
         render_.want(Want::Play);
         render_.start(given_, ++stream_);
     } catch (...) { // no stream stays open that nobody feeds
@@ -745,6 +818,13 @@ void Engine::openOutput()
     open_ = true;
     format_ = given_;
     output_.start();
+}
+
+// Whether a stream opened now would be another one than the sound is mixed for.
+bool Engine::isElsewhere()
+{
+    const Planned now = output_.likely(deck_->format());
+    return now.device != device_ || !fits(now.format);
 }
 
 // What the render thread is to do. While a new track or place is on its way, what is heard goes on; what stands does not
@@ -796,9 +876,9 @@ void Engine::reconcile()
         }
         return;
     }
-    // While it was let go, the output has become another one. And what is mixed for a device of our own is not for one that
+    // While it was let go, the output has become another one, or the sound is to go to another device. And what is mixed for a device of our own is not for one that
     // others use as well: a plan of its own, because a change would fade over from it where it is heard already.
-    if (!planDue_ && !open_ && !atEnd_ && (exact() != through_.exact || (playing_ && !fits(output_.likely(deck_->format()))))) {
+    if (!planDue_ && !open_ && !atEnd_ && (exact() != through_.exact || output_.device() != wanted_ || (playing_ && isElsewhere()))) {
         from_ = place();
         planDue_ = true;
         if (turn()) {
@@ -807,17 +887,19 @@ void Engine::reconcile()
         }
     }
     if (planDue_) {
-        const Format stream = output_.likely(deck_->format());
-        const bool renew = renews_ || !sounding_ || stream != format_;
+        Planned stream = output_.likely(deck_->format());
+        const bool renew = renews_ || !sounding_ || stream.format != format_;
         if (renew) {
             if (!hush())
                 return;
             renews_ = true; // until the mixer has been told: format_ will not show it any more
             render_.clear();
-            format_ = stream;
+            format_ = stream.format;
             if (ring_)
                 share(true);
         }
+        device_ = std::move(stream.device);
+        wanted_ = output_.device();
         const int64_t frames = deck_->frames();
         const int64_t from = std::clamp<int64_t>(deck_->song()->toPart(deck_->part(), from_), 0, frames < 0 ? kNever : frames);
         row_ = row();
@@ -914,11 +996,13 @@ void Engine::publish()
     state_.open = open_;
     state_.given = given_;
     state_.volume = volume_;
+    state_.known = table_->find(ears_) != nullptr;
+    state_.later = table_->of(ears_).later;
     state_.muted = muted_;
     state_.equalized = !curve_.flat();
     state_.highest = curve_.highest();
     state_.pregain = curve_.pregain();
-    state_.there = format_.rate ? speakersOf(wishes_.room, format_) : 0;
+    state_.there = format_.rate ? speakersOf(room(), format_) : 0;
     state_.staged = through_.staging != nullptr;
     state_.quieter = through_.staging ? 20.0 * std::log10(through_.staging->quieter()) : 0.0;
     if (isOpen || phase == State::Phase::Empty || phase == State::Phase::Opening) // else the part that is heard is only on its way

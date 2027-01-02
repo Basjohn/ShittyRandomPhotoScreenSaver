@@ -25,7 +25,6 @@ struct Wishes {
     Join::Kind join = Join::Kind::Gapless;
     double seconds = 0.0;              // of a fade
     Equalizing equalizer {};
-    Room room {};
     bool night = false;                // loud places are turned down and quiet ones up
     bool voice = false;                // the leading voice stands further forward
 
@@ -34,7 +33,7 @@ struct Wishes {
 
 // One wish of the user. The number only rises: a late or repeated command is recognised and refused.
 struct Command {
-    enum class Kind : uint8_t { Track, Play, Pause, Seek, Stop, Volume, Mute, Output, Next, Sound, Ring, Measured };
+    enum class Kind : uint8_t { Track, Play, Pause, Seek, Stop, Volume, Mute, Output, Next, Sound, Ring, Measured, Devices };
 
     uint64_t number = 0;
     Kind kind = Kind::Play;
@@ -44,7 +43,8 @@ struct Command {
     Opener opener;      // Track; none: one that was named by Next. Next; none: nothing follows
     double level = 1.0; // Volume: what every number is multiplied by, 0 to 1
     bool on = false;    // Mute, Ring. Next: the music goes on from the one before, so they are joined without a gap
-    Route route;        // Output: where the sound goes from now on
+    std::string device {}; // Output: where the sound goes from now on; empty: wherever the system plays. Volume: the device it is
+                        // meant for, and if that is not in use only its row changes; empty: whichever is
     uint64_t after = 0; // Next: the track it follows. Whatever followed that before is forgotten
     Wishes wishes {};   // Sound
     // Track, Next: what somebody has measured of the song (measure.h), as far as it is known already. It counts where a tag
@@ -53,6 +53,7 @@ struct Command {
     Loudness measured {};
     std::vector<uint8_t> line {}; // beside it, the song's loudness line (Meter::line). Empty: nobody has it
     std::vector<uint8_t> voice {}; // and where its leading voice lies (VoiceLine), the same
+    std::shared_ptr<const DeviceTable> table {}; // Devices: what holds for each from now on, in place of all that held before
 };
 
 // What must not be lost: every command's answer and every track's end. `serial` rises by one from result to result.
@@ -79,7 +80,9 @@ struct State {
     bool open = false;   // the output is in use
     Format given;        // the output's format, or the last one it had. Where it is not the track's, the sound is converted
     OutputState output;
-    double volume = 1.0; // these three outlive every track
+    double volume = 1.0; // the device's that is in use. These five outlive every track
+    bool known = false;  // that device has a row of its own. Else its volume is nobody's choice yet
+    int later = 0;       // milliseconds by which it is heard later than it says: the clock has them in it
     bool muted = false;
     Wishes wishes;
     Gain gain;           // what is done to the track's level, and why
@@ -153,6 +156,11 @@ private:
     Want wish() const;
     bool follow();
     bool fits(const Format &stream) const;
+    bool isElsewhere();
+    const Room &room() const { return table_->of(device_).speakers; }
+    Reason admit(Command &command);
+    void adopt(const std::string &device);
+    void loud(double level);
     bool exact() { return output_.alone() && render_.full(); } // as Treatment says
     int64_t place();
     void openOutput();
@@ -202,6 +210,11 @@ private:
     std::shared_ptr<Ring> ring_; // null: nobody wants to see the sound
     Wishes wishes_;
     Format format_, given_; // the stream the sound is mixed for, and what the output said when it was opened
+    std::string device_;    // the device of that stream
+    std::string wanted_;    // and the one the output named then, which may already have been another
+    std::shared_ptr<const DeviceTable> table_ = std::make_shared<const DeviceTable>();
+    bool isTold_ = false;   // somebody has sent one
+    bool isSaid_ = false;   // somebody has said how loud it is to be, if only by the row of a device
     Gain gain_;             // of the track that is heard, once it is open
     int64_t from_ = 0;
     uint64_t last_ = 0;
@@ -224,6 +237,12 @@ private:
     Mutex mutex_; // guards what follows
     std::vector<Command> commands_;
     uint64_t sent_ = 0; // the newest one's number
+    std::string ears_;  // the device whose volume the sound has. Changed only by the control thread. Empty: none so far
+    uint32_t turns_ = 0; // how often that has become another
+    struct {
+        uint64_t number = 0;
+        uint32_t turn = 0;
+    } spoken_; // the last volume that the sound follows although its command may not have been carried out, and for which of them
     State state_;
     uint64_t serial_ = 0;
 

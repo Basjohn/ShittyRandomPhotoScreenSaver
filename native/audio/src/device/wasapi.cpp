@@ -10,6 +10,7 @@
 #include <propidl.h>
 
 #include <audioclient.h>
+#include <audiopolicy.h>
 #include <avrt.h>
 #include <mmdeviceapi.h>
 #include <propsys.h>
@@ -181,6 +182,26 @@ public:
         return SUCCEEDED(result) && (buffer_ == 0 || frequency_ == 0) ? Answer::Failed : answerTo(result);
     }
 
+    // Windows' list of volumes shows this, and not the process. It stays with the session, which every stream of a program shares.
+    void tell(const Program &program)
+    {
+        HRESULT result = S_OK;
+        const auto session = got<IAudioSessionControl>(
+            [this](IAudioSessionControl **to) { return client_->GetService(__uuidof(IAudioSessionControl), reinterpret_cast<void **>(to)); },
+            &result);
+        const auto take = [&](HRESULT one) { result = SUCCEEDED(result) ? one : result; };
+        if (session && !program.name.empty())
+            take(session->SetDisplayName(wide(program.name).c_str(), nullptr));
+        if (session && !program.icon.empty())
+            take(session->SetIconPath(wide(program.icon).c_str(), nullptr));
+        if (GUID group {}; session && !program.group.empty()) {
+            const HRESULT is = CLSIDFromString(wide(program.group).c_str(), &group);
+            take(SUCCEEDED(is) ? session->SetGroupingParam(&group, nullptr) : is);
+        }
+        named_ = SUCCEEDED(result);
+    }
+
+    bool named() const override { return named_; }
     uint32_t block() const override { return buffer_; }
     uint32_t holds() const override { return alone_ ? 2 * buffer_ : buffer_; } // alone, one block plays while the other is filled
 
@@ -243,7 +264,7 @@ private:
     const size_t frame_;
     UINT32 buffer_ = 0;
     UINT64 frequency_ = 0;
-    bool free_ = true;
+    bool free_ = true, named_ = true;
 };
 
 // Windows calls it from threads of its own.
@@ -306,7 +327,7 @@ private:
 
 class WasapiDevices final : public Devices {
 public:
-    explicit WasapiDevices(const Program &program) : music_(program.music), watcher_(new Watcher)
+    explicit WasapiDevices(const Program &program) : program_(program), watcher_(new Watcher)
     {
         // The core's threads belong to no apartment of their own; this keeps the common one they are all in.
         if (FAILED(CoIncrementMTAUsage(&apartment_)))
@@ -415,8 +436,10 @@ public:
             return answerTo(result);
         auto made = std::make_unique<WasapiStream>(std::move(client), setup);
         const Answer answer = made->prepare();
-        if (answer == Answer::Done)
+        if (answer == Answer::Done) {
+            made->tell(program_);
             stream = std::move(made);
+        }
         return answer;
     }
 
@@ -527,7 +550,7 @@ private:
             &heard);
         AudioClientProperties properties {};
         properties.cbSize = sizeof properties;
-        properties.eCategory = music_ ? AudioCategory_Media : AudioCategory_Other;
+        properties.eCategory = program_.music ? AudioCategory_Media : AudioCategory_Other;
         properties.Options = raw ? AUDCLNT_STREAMOPTIONS_RAW : AUDCLNT_STREAMOPTIONS_NONE;
         if (newer)
             heard = newer->SetClientProperties(&properties);
@@ -586,7 +609,7 @@ private:
         return nullptr;
     }
 
-    const bool music_;
+    const Program program_;
     CO_MTA_USAGE_COOKIE apartment_ = nullptr;
     const Com<Watcher> watcher_;
     Com<IMMDeviceEnumerator> system_;
