@@ -429,6 +429,13 @@ temporary folder there, or the safety tests would never run on Linux.
 | L8 | Measurements kept, an album's loudness, "Prepare My Music" | L2, L7 | the two files of one hash get two rows; `derived.db` deleted loses nothing of the listener's |
 | L9 | SQLite and its search in the player's build, and in no other | L2 | the built player finds 夜空; the Screensaver has no `_sqlite3` |
 
+**For L4, what a look at a file tells** (audit of the audio core, 2 January,
+`.artifacts/evidence/audits/player/20270102_audio_core_22/`): a length it marks as guessed (an MP3 without notes, bare
+AAC) can be a third too short or two thirds too long, so the list shows it as about so long until `Measure` has the true
+one. A look can promise a cover that then does not come, where the file is damaged inside it: that is no error of the
+scan. Most files cost 100 to 300 KB of reading, MP3s with a changing rate and no notes 580 to 700, Ogg with a large
+cover up to 800.
+
 L0, L1 and L2 can begin side by side; L0 goes into one build with [the one before the settings
 store](Player_Settings_Store.md#the-core-build-before-b). L3 is audited before anything real is scanned. **The
 operator's own library is scanned for the first time when L4, the copies and the export stand,** into a store on D:

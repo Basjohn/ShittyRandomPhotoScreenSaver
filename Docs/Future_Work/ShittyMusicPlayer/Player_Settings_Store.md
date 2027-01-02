@@ -227,6 +227,25 @@ For B3: each table is built from the newest rows. Exclusive use goes past Window
 in hardware, so switching it on can be much louder: it starts soft, and its control says so. The host leaves out names
 that end in a dot or a space, which the core opens.
 
+Also for B3 (audit of these nine points, 2 January: `.artifacts/evidence/audits/player/20270102_audio_core_22/`):
+
+- Every volume names its device. One without a name makes a row in the core that the store does not know.
+- Beside a table that makes a device softer goes a `volume` with that device's name, behind it. Until the next build a
+  waiting table does not count where the sound changes its device or a pause ends, and the sound would begin at the old
+  level.
+- `state["volume"]` is None where there is no device, so in an engine's first state too. `other.alone` refuses the table
+  whole.
+
+**For the core's next build, whenever there is one** (same audit; nothing of it is heard today):
+
+- [ ] A table that waits counts like a volume that waits, at a change of device and at Play (`Engine::adopt`, `atOnce`);
+  then the muting of its own that waits for a table can go.
+- [ ] Volumes without a name make rows only once a table had a row, not because there was a table (`engine.cpp`,
+  `apart_`).
+- [ ] "Constant" for an MP3 without notes is believed only after a look at its last 32 KB too: two songs in one file,
+  180 s at 320 kbit and 240 s at 128, are told as 276 s.
+- [ ] The state does not answer "done" beside the volume from before.
+
 Voice Boost gets no strength in it: it stays off until it is [good enough](../../Audits/Voice_Boost_2026-12-31.md).
 Dither, resampler, buffer and sample rates have no command, so the table has no row for them.
 
