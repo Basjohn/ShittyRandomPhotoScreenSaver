@@ -598,7 +598,7 @@ def test_a_closed_route_releases_its_hold():
     assert waveform_prefetch.consumers() == 1
     route = object.__new__(native_route.NativeVisualizerRoute)
     route.closed, route._identity, route._contents, route._edges = False, None, {"mode": holder}, {}
-    route._carried = None
+    route._carried = route._frame_edge = None
     route.close()
     assert waveform_prefetch.consumers() == 0
 

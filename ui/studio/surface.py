@@ -12,7 +12,8 @@ signal contract to the controller:
 """
 from __future__ import annotations
 
-import math
+import sys
+from ctypes import wintypes
 from pathlib import Path
 from typing import Any
 
@@ -22,10 +23,13 @@ from PySide6.QtQml import QQmlComponent, QQmlEngine
 from PySide6.QtQuick import QQuickItem, QQuickWindow
 
 from core.logging.logger import get_logger
+from rendering.native.composite import is_windows_framebuffer, reckoned_window_pixels, window_pixel_ratio
+from rendering.quick.visualizer.frame_edge import FrameEdge
 from ui.widget_screen import window_screen
 
 logger = get_logger(__name__)
 
+_WM_SIZE = 0x0005
 QML_DIR = Path(__file__).resolve().parent / "qml"
 # Studio surfaces fading out at an exit: the controller has let go of them, so they are held here until they retire.
 _FADING_OUT: set[QObject] = set()
@@ -56,30 +60,23 @@ def _cut_fading_out_at_quit() -> None:
 
 def window_framebuffer_ratio(logical_size: tuple[float, float], dpr: float) -> tuple[float, float]:
     """The ratio the native route counts a window's device pixels with, per axis: its framebuffer over its logical
-    size (``rendering.native.composite.window_pixel_ratio``), never the device pixel ratio itself. Qt sizes the
-    framebuffer as the logical size times the ratio, rounded half up (``QSize * qreal``), so a window whose logical
-    size times the ratio is not whole has a framebuffer ratio of its own: 805 logical rows at 150 % are 1208 pixels,
-    1208 / 805 = 1.50062 (the operator's Studio, 30 Nov)."""
+    size (``rendering.native.composite.window_pixel_ratio``), never the device pixel ratio itself, the framebuffer as
+    Qt reckons it (``reckoned_window_pixels``): a window whose logical size times the ratio is not whole has a
+    framebuffer ratio of its own: 805 logical rows at 150 % are 1208 pixels, 1208 / 805 = 1.50062 (the operator's
+    Studio, 30 Nov)."""
     dpr = float(dpr) if dpr and dpr > 0.0 else 1.0
-    ratios = []
-    for logical in logical_size:
-        logical = float(logical)
-        ratios.append(math.floor(logical * dpr + 0.5) / logical if logical > 0.0 else dpr)
-    return ratios[0], ratios[1]
+    pixels = reckoned_window_pixels(logical_size, dpr)
+    return tuple(have / float(logical) if logical > 0.0 else dpr for have, logical in zip(pixels, logical_size))
 
 
 def _window_ratio(window: QQuickWindow, framebuffer: tuple[int, int] | None = None) -> tuple[float, float]:
     """``window``'s framebuffer ratio per axis: from ``framebuffer`` (the native item's read of it) when that is the
-    window as it is now (within a pixel of Qt's size for it: a read from before a resize is not), else Qt's size."""
+    window as it is now (by the core's own rule: a read from before a resize is not), else from Qt's size."""
     dpr = float(window.effectiveDevicePixelRatio() or window.devicePixelRatio() or 1.0)
     size = (float(window.width()), float(window.height()))
-    predicted = window_framebuffer_ratio(size, dpr)
-    if framebuffer is None or size[0] <= 0.0 or size[1] <= 0.0:
-        return predicted
-    if all(abs(float(pixels) - ratio * logical) <= 1.0
-           for pixels, ratio, logical in zip(framebuffer, predicted, size)):
-        return float(framebuffer[0]) / size[0], float(framebuffer[1]) / size[1]
-    return predicted
+    if framebuffer is not None and min(size) > 0.0 and is_windows_framebuffer(framebuffer, size, dpr):
+        return window_pixel_ratio(size, framebuffer)
+    return window_framebuffer_ratio(size, dpr)
 
 
 def whole_pixel_frame(slot_origin: tuple[float, float], slot_size: tuple[float, float],
@@ -265,10 +262,7 @@ class StudioShellHost(EditorShellHost):
             x, y, width, height = whole_pixel_frame((origin.x(), origin.y()), (slot.width(), slot.height()),
                                                     viewport.fit_slot(slot.width(), slot.height()),
                                                     _window_ratio(window, viewport.framebuffer))
-            viewport.setX(x)
-            viewport.setY(y)
-            viewport.setWidth(width)
-            viewport.setHeight(height)
+            viewport.place(x, y, width, height)
             slot.setProperty("frameX", x)
             slot.setProperty("frameY", y)
             slot.setProperty("frameWidth", width)
@@ -293,6 +287,19 @@ class _StudioQuickWindow(QQuickWindow):
     #: so a native close (Alt+F4, the taskbar's or the system menu's Close) is then ignored and the fade's own
     #: retirement destroys the window. Without a fade the close is accepted, as always.
     fading_out = False
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._edge = FrameEdge(self.contentItem())
+
+    def nativeEvent(self, _kind, message):  # noqa: N802 - Qt override
+        """Windows has sized the window. A frame asked for before comes ahead of Qt's own word of the size in the event
+        queue (in a drag there always is one, also in a paused Studio: each size asks for more than one), with the
+        whole shell laid out for the size before. So that frame's edge is asked for here, and nothing more is done
+        inside the message."""
+        if sys.platform == "win32" and wintypes.MSG.from_address(int(message)).message == _WM_SIZE:
+            self._edge.polish()
+        return False, 0                     # as QuickDisplayWindow's: Qt goes on with it
 
     def closeEvent(self, event) -> None:  # noqa: N802 - Qt override
         event.accept()

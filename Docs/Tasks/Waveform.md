@@ -191,12 +191,12 @@ follows Neon Nights in the visual work.
   - Every new control driven through the real Studio on Shadow Theatre, 21 Dec (Flow's nine, Key Light's seven, Camera's
     four, the cloth's three, Surface Texture): each changes the picture, and an undo brings the value and the picture
     back exactly. The material tiles keep the light that shades a cloth.
-    - **Turned a degree at a time round one moment** (all nine presets, 21 Dec): no jump anywhere, after one fault was
+  - **Turned a degree at a time round one moment** (all nine presets, 21 Dec): no jump anywhere, after one fault was
     mended. The ribbons' level projection (`axial_clip`) has no meaning along them, and the key light's shadow, moved
     along the ribbons to stay under the drawn ones, ran off: a dark slab on the floor from 87 to 93 degrees, which a
     still at exactly 90 did not show. The projection now eases into the true perspective between 35 and 65 degrees
     (`axial_share`). Preset 7 was a white ball end-on; the shorter fade shows its ribbons again.
-    - **Frame Shift stays with the scene** past 35 degrees: the view turns about the ribbons and what they throw on the
+  - **Frame Shift stays with the scene** past 35 degrees: the view turns about the ribbons and what they throw on the
     floor before them together. Turning about the ribbons alone left Shadow Theatre's lower half empty from behind, the
     one thing a blind audit rejected (21 Dec; it took the two glowing presets as they are, front, end-on and back
     alike).

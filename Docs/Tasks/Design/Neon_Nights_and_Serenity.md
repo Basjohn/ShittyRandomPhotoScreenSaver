@@ -182,7 +182,7 @@ the lead. Keep unrelated work moving during builds, captures and review. All pat
   - *All upright things:* ours share one even, matte, bumpy surface; the mock's are black and wet, with runs, strings of
     beads and glints.
 
-  <a id="light-is-traced"></a>**Of the third stage** (operator, the same day: "The entire right wall of the neon night is
+  <a id="light-is-traced"></a>**Of the third stage** (operator, that day: "The entire right wall of the neon night is
   still terrible quality, the windows, the neon light, the wall texture and the METAL SHUTTERS. Like I said, it will
   keep giving the same failures"). The lead's pictures, mock on the left, lie in `third/` of the folder named above.
   **The cause is the method.**
@@ -224,6 +224,26 @@ the lead. Keep unrelated work moving during builds, captures and review. All pat
   - *Matter,* then *water,* each on the lead's word: Preset 1's `spalls`, `grit`, `rake`, `soaked` as they stand, its
     `seams` Neon's own; drops by the alley's `beads_` and `drops_`.
 
+  <a id="after-the-wet-wall"></a>**The operator's word of 2 January, after the matter** ("shaped up very nicely"):
+
+  - The right wall becomes as wet and as good as the left. **From then on the mock is no longer the measure:** Neon is
+    its own quality bar, held to its own best parts.
+  - The lamp drips 30 % less busily: fewer drops and strings at a time, not fainter ones. It gets a Studio slider of its
+    own (Rain), and today's amount less 30 % is where it starts.
+  - The gaps of the distant city between the two main buildings are filled with geometry of its own, lower and farther,
+    in the same mist.
+  - The sky is looked at with the view turned up a little: is its cloud cover good there, are stars needed, is anything
+    empty or cut off? What is found wanting is built.
+  - **"A weird gap on the top of the wall on the right … and sort of a charred roof"**
+    (`street/20270102_right_wall_matter/roof_gap_4x.png`). Three causes, all in `farRoofs`, which stands on the right
+    wall's line:
+    - *The gap:* behind the near building (its top at y 7.74, to z 29.2) stands a low house of six metres (7.45, to z
+      35.5), then one of 8.75. The tall one's end wall looks at us bare and has the sky's own colour (23, 32, 48 beside
+      17, 39, 60), so it reads as a hole with a black notch under it. The roofs' heights get a line that reads as
+      buildings, and an end wall is a wall: darker than the sky, with render, a pipe or a window on it.
+    - *The charred roof:* the far eaves are plain boxes whose red light is broken into blotches. They become a gutter
+      and a lip like the near one's, lit in one thin line that fades with the distance.
+    - *The near eave's far end* crumbles in its last half metre before it stops in the air: it ends whole, at a wall.
 
   <a id="order-after-the-method-audit"></a>**What is put right, in this order** (audit of Neon's code against Preset 1
   and 2, 2 January: `.artifacts/evidence/audits/code/20270102_neon_method/`, with every line named). What mirrors or
@@ -237,8 +257,10 @@ the lead. Keep unrelated work moving during builds, captures and review. All pat
      cap. Then Preset 1 and 2 are compared to the pixel and the cost measured: not done since the floor was joined.
   3. *Left side with the lamp:* pipes and arm as Preset 2's post (`concrete_alley.py`: an edge's thread, pits, wear, all
      from the relief), nothing that asks the eye. The red test of the view in motion turns green here.
-  4. *Far end with the air:* torn, drifting mist and spray as in the other two, a darker ground. Neon's is still and
-     even.
+    4. *Far end with the air:* torn, drifting mist and spray as in the other two, a darker ground. Neon's is still and
+     even. With it the city's gaps, the gap and the charred roof on the right, the sky looked up at and the
+     lamp's drip ([the operator's word](#after-the-wet-wall)): next after the right wall.
+
   5. *Floor:* level breaks in the columns (`GAPS` eats one side of them), the chop never calmed below half (`CALM` made
      them smooth), a limit on the long waves as both others have; kerb and slab from the corner's own functions.
   6. *Falling rain.* It is milky because the picture behind it is: two lamps over the vanishing point light the whole

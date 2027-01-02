@@ -83,7 +83,7 @@ fresh look at the whole repository (27 Dec) stands below.
   Visualizers' old enum are out. Left, with the next change to its file:
   - `engine/image_queue.py` keeps a third, mixed order beside the local and the online one. With both kinds of pictures
     nothing is taken from it, and "remaining" in the log is wrong. One order for each pool answers all three questions.
-    - `_mode_transition_phase` and `_mode_transition_pending` of the logical tick (`logical_tick_state.py`,
+  - `_mode_transition_phase` and `_mode_transition_pending` of the logical tick (`logical_tick_state.py`,
     `tick_helpers.py`, `tick_pipeline.py`) are always 0 and nothing since the owner keeps the change of mode. They and
     their two words in the log's line go together.
   - About 600 lines that ship and only tools or tests run (`HiddenEditorSurface` and its two kin 140,

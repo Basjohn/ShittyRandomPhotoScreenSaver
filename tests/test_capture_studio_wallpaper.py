@@ -9,7 +9,7 @@ import numpy as np
 from PIL import Image
 import pytest
 
-from tools import release_media, visualizer_capture_core as core
+from tools import artifact_paths, release_media, visualizer_capture_core as core
 
 
 def _gradient(path: Path, size: tuple[int, int]) -> Path:
@@ -54,10 +54,14 @@ def test_the_renderer_is_handed_the_chosen_picture_or_none(options, tmp_path, mo
     monkeypatch.setattr(core.subprocess, "Popen", start)
     monkeypatch.setattr(core, "repo_python", lambda: Path("python"))
     monkeypatch.setattr(core, "ROOT", tmp_path)                       # the scratch folder is the test's own
+    monkeypatch.setattr(release_media, "ROOT", tmp_path)
     picture = _gradient(tmp_path / "picture.png", (64, 36)) if chosen else None
-    with pytest.raises(core.CaptureError, match="stop here"):
+    with artifact_paths.use_root(tmp_path / ".artifacts"), pytest.raises(core.CaptureError, match="stop here"):
         core.capture_webp(options(wallpaper=picture))
     (command,) = commands
+    # It renders into a folder of this repository that the renderer takes (it took none of the Studio's for a day).
+    renders = Path(command[command.index("--output-dir") + 1])
+    assert tmp_path in renders.parents and release_media.output_allowed(renders), renders
     assert ("--wallpaper" in command) is chosen
     if chosen:
         assert command[command.index("--wallpaper") + 1] == str(picture.resolve())

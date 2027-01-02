@@ -16,6 +16,7 @@ from pathlib import Path
 LIMIT = 120
 _ITEM = re.compile(r"^(\s*)((?:[-*+]|\d+[.)])\s+(?:\[[ x~]\]\s+)?)")
 _FENCE = re.compile(r"^\s*(```|~~~)")
+_MARKER = re.compile(r"[-*+]|\d+[.)]")
 
 
 def _skip(line: str) -> bool:
@@ -50,6 +51,10 @@ def _fill(first_prefix: str, rest_prefix: str, words: list[str]) -> list[str]:
     for word in words:
         candidate = current + (" " if has_word else "") + word
         if has_word and len(candidate) > LIMIT:
+            # A dash or "5." at a line's beginning would be an item of a list: the word before it comes along.
+            kept, _, last = current.rpartition(" ")
+            if _MARKER.fullmatch(word) and kept.strip() and len(kept) >= len(first_prefix if not lines else rest_prefix):
+                current, word = kept, f"{last} {word}"
             lines.append(current)
             current = rest_prefix + word
         else:
