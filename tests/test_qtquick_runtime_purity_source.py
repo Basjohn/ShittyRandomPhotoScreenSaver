@@ -30,6 +30,8 @@ def test_steady_state_runtime_import_graph_has_no_qtwidgets_or_eager_settings_di
     for root in runtime_roots:
         for path in root.rglob("*.py"):
             source = path.read_text(encoding="utf-8")
+            if path == ROOT / "engine" / "app_start.py":     # it makes the application, which Settings needs to be this one
+                source = source.replace("from PySide6.QtWidgets import QApplication\n", "")
             if "PySide6.QtWidgets" in source:
                 offenders.append(path.relative_to(ROOT).as_posix())
     assert offenders == []
@@ -268,7 +270,7 @@ def test_main_keeps_widget_ui_lazy_and_runtime_font_registration_qtgui_only() ->
     assert eager_ui_imports == []
     assert "from ui.settings_dialog import SettingsDialog" in main
     assert "ui.system_tray" not in main       # the application kernel's, asked for only when a run has a tray icon
-    assert "from ui.font_registration import ensure_custom_fonts" in main
+    assert "from ui.font_registration import ensure_custom_fonts" in _text("engine/app_start.py")
     assert "from ui.tabs.shared_styles import ensure_custom_fonts" not in main
 
     fonts = _text("ui/font_registration.py")

@@ -1,5 +1,5 @@
-"""Whether this process may play the app's own sounds (``app_sounds.py``). ``main.main()`` asks once, behind the return of every
-worker. Nobody else does, so a worker, a tool, a test, and a test that calls an entry point, are silent.
+"""Whether this process may play the app's own sounds (``app_sounds.py``). A program's start (``engine/app_start.py``)
+asks once, behind the return of every worker. Nobody else does, so a worker, a tool and a test are silent.
 
 Nobody is to hear a run that is not theirs: the sounds are for whoever has started the app and sits in front of it.
 

@@ -54,11 +54,11 @@ def test_no_native_or_python_trace_flag_never_creates_writer(tmp_path: Path) -> 
 
 def test_frame_trace_bootstrap_writes_admission_receipt() -> None:
     root = Path(__file__).resolve().parents[1]
-    main_source = (root / "main.py").read_text(encoding="utf-8")
+    main_source = (root / "engine" / "app_start.py").read_text(encoding="utf-8")
     assert '"[FRAME_TRACE] admission python_requested=%s native_requested=%s "' in main_source
     assert '"active=%s stack_requested=%s log_dir=%s"' in main_source
     assert 'windows_native_command_line_args()' in main_source
-    assert 'native_argv=_trace_native_argv' in main_source
+    assert 'native_argv=native_argv' in main_source
 
 
 def test_binary_sink_writes_fixed_records_without_standard_logging(tmp_path: Path) -> None:

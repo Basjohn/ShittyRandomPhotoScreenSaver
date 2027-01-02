@@ -5,7 +5,7 @@ is held to GitHub's own machines, a server of its own and a sink that leads nowh
 that open none; and nothing here consents to a device. Two roads need no consent, each in a module of its own that the
 workflow alone builds. The test player (``tools/smp_player.py``) has the one: its listener's own press on Play opens the
 device, and nobody else presses. The products have the other, for the app's own short sounds: one owner takes it
-(``core/audio/app_sounds.py``), if ``main.main()`` has admitted its process.
+(``core/audio/app_sounds.py``), if its start (``engine/app_start.py``) has admitted its process.
 Every rule has a control: a source that breaks it is found."""
 from __future__ import annotations
 
@@ -399,6 +399,8 @@ def _names_the_core(name: str) -> bool:
 
 
 OWNER, ADMISSION, MAIN = "core/audio/app_sounds.py", "core/audio/admission.py", "main.py"
+#: The start every program shares, which admits, and the programs that make one.
+START, PROGRAMS = "engine/app_start.py", {MAIN, "main_player.py"}
 FLAG = "core/diagnostics/experiment_flags.py"
 WISH = "--app-sounds="
 #: What starts a product, which would have its sounds if nobody said a word.
@@ -408,7 +410,7 @@ LAUNCHERS = ("tools/linux_smoke_dist.py", "tools/built_product_run.py", "tools/v
 def _app() -> dict[str, str]:
     """Every source that says anything of the app's own sounds, and what starts a product."""
     names = {MAIN, OWNER, ADMISSION, FLAG, *LAUNCHERS}
-    for word in ("Engine(", "admission", "app_sounds", WISH):
+    for word in ("Engine(", "admission", "app_sounds", "AppStart(", WISH):
         names |= _naming(word, "*.py", "*.ps1", "*.sh", "*.yml", "*.iss", "*.json")
     return {name: (ROOT / name).read_text(encoding="utf-8") for name in names}
 
@@ -426,14 +428,16 @@ def app_problems(sources: dict[str, str]) -> list[str]:
     # One place admits, behind the return of the last worker. (The rule's own test does it for a moment and plays nothing.)
     ours = r"(?s)from core\.audio(?:\.admission)? import [^\n]*\badmi.*(?:\badmit\(|\badmission\._refusal\s*=)"
     admitting = {name for name, text in sources.items() if re.search(ours, text)} - {"tests/test_app_sounds.py"}
-    if admitting != {MAIN} or sources[MAIN].count("admission.admit(") != 1:
+    if admitting != {START} or sources[START].count("admission.admit(") != 1:
         found.append(f"a process is admitted by {sorted(admitting)}")
+    starting = {name for name, text in sources.items() if re.search(r"= (?:\w+\.)?AppStart\(", text)} - {START}
+    if starting != PROGRAMS:
+        found.append(f"a program is started by {sorted(starting)}")
     body = next(node for node in ast.parse(sources[MAIN]).body if isinstance(node, ast.FunctionDef) and node.name == "main").body
-    admits = [index for index, node in enumerate(body)
-              if isinstance(node, ast.Expr) and ast.unparse(node.value).startswith("admission.admit(")]
+    admits = [index for index, node in enumerate(body) if "AppStart(" in ast.unparse(node) or ".announce(" in ast.unparse(node)]
     workers = [index for index, node in enumerate(body)
                if isinstance(node, ast.If) and "sys.argv[1] ==" in ast.unparse(node.test) and isinstance(node.body[-1], ast.Return)]
-    if len(admits) != 1 or len(workers) < 4 or admits[0] < max(workers):
+    if len(admits) != 2 or len(workers) < 4 or min(admits) < max(workers):
         found.append("a worker is admitted")
     # Nobody but a person types the word that lets a run from source be heard, and what starts a product says the other one.
     typing = {name for name, text in sources.items() if WISH + "on" in text or re.search(r"\bapp_sounds\s*=\s*True", text)}
@@ -451,8 +455,9 @@ def test_the_apps_own_sounds_are_for_an_app_that_somebody_has_started():
 
 APP_BROKEN = {
     "nobody asks": (OWNER, "    if (why := admission.refused()) is not None:\n", "    if (why := None) is not None:\n"),
-    "somebody else makes one": (MAIN, "    admission.admit(desktop)\n",
-                                "    admission.admit(desktop)\n    module.Engine(rate=0, app='SRPSS', volume=1)\n"),
+    "somebody else makes one": (START, "        admission.admit(desktop)\n",
+                                "        admission.admit(desktop)\n        module.Engine(rate=0, app='SRPSS', volume=1)\n"),
+    "a tool starts a program": (LAUNCHERS[1], "\ndef main(", "\nstart = AppStart(sys.argv, name='a tool')\n\n\ndef main("),
     "the owner admits itself": (OWNER, "    from core.audio import core_module\n\n",
                                 "    from core.audio import core_module\n\n    admission.admit('Default')\n"),
     "a worker is admitted": (MAIN, "    entrypoint_token = str(entrypoint).strip().lower()\n",
@@ -470,7 +475,9 @@ def test_a_sound_of_the_app_that_could_be_heard_unasked_is_found(how):
     assert sources[name].count(code) == 1
     broken = sources[name].replace(code, instead)
     if how == "a worker is admitted":           # behind the admission instead of before it
-        broken = sources[name].replace("    admission.admit(desktop)\n", "    admission.admit(desktop)\n" + instead)
+        behind = "    start.announce(entrypoint_name, mode.value)\n"
+        assert sources[name].count(behind) == 1
+        broken = sources[name].replace(behind, behind + instead)
     assert app_problems({**sources, name: broken})
 
 

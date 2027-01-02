@@ -7,7 +7,6 @@ Windows screensaver application that displays photos with transitions.
 from __future__ import annotations
 
 import sys
-import ctypes
 import math
 from pathlib import Path
 from enum import Enum
@@ -18,12 +17,6 @@ from core.build_profile import activate_flavour_for_artifact
 
 activate_flavour_for_artifact(sys.argv[0] if sys.argv else "")
 
-# Before anything imports numpy (the engine graph does), in this process and in
-# every worker it spawns: see core/native_threads.py.
-from core.native_threads import configure_native_thread_pools
-
-configure_native_thread_pools()
-
 # Everything below is the application's own: a worker process (an image worker, the Visualizer's engine worker)
 # re-executes this module level before its target (``__mp_main__`` from source, ``__parents_main__`` in a Nuitka
 # build) and needs none of it. Skipped there, each spawn no longer loads the Qt GUI, Quick and Widgets stack, the
@@ -31,44 +24,25 @@ configure_native_thread_pools()
 # bootstrap's variables included, is inherited from this process. In this process the order is unchanged.
 from core.spawn_child import importing_parents_main
 
-if not importing_parents_main(__name__):
-    from rendering.quick.bootstrap import (
-        configure_quick_environment,
-        configure_quick_graphics,
-        start_app_backend,
-    )
+if importing_parents_main(__name__):
+    # Before its target imports numpy: see core/native_threads.py.
+    from core.native_threads import configure_native_thread_pools
 
-    # The render loop and QML import root must be fixed before importing Qt.
-    configure_quick_environment()
+    configure_native_thread_pools()
+else:
+    from engine.app_start import AppStart, before_qt
+
+    # The thread pools before anything imports numpy (the engine graph does), the render loop and QML root before Qt.
+    before_qt()
 
     from PySide6.QtWidgets import QApplication
     from PySide6.QtCore import QEvent, Qt
-    from core.logging.logger import (
-        clear_logs_for_fresh_start,
-        flush_and_close_logging,
-        flush_logging,
-        setup_logging,
-        set_forced_log_dir,
-        get_logger,
-        get_log_dir,
-        resolve_logging_bootstrap_profile,
-    )
-    from core.build_profile import (
-        activate_diagnostic_build,
-        get_build_flavour,
-        is_compiled_runtime,
-        is_diagnostic_build,
-    )
-    from core.source_head import log_source_head
-    from core.windows.desktop_context import desktop_name
+    from core.logging.logger import get_logger, get_log_dir
+    from core.build_profile import activate_diagnostic_build, is_compiled_runtime, is_diagnostic_build
     from core.settings.settings_manager import SettingsManager
-    from core.settings.persistence import (
-        flush_and_close_settings_persistence,
-        terminal_settings_durability_state,
-    )
     from engine.application_kernel import ApplicationKernel
     from engine.screensaver_engine import ScreensaverEngine
-    from versioning import APP_VERSION, APP_EXE_NAME
+    from rendering.quick.bootstrap import start_app_backend
 
     logger = get_logger(__name__)
 
@@ -93,82 +67,6 @@ def _message_box_class():
     from PySide6.QtWidgets import QMessageBox
 
     return QMessageBox
-
-
-# Windows timer resolution management for smoother animations.
-# Default Windows timer resolution is ~15.6ms which causes timer coalescing
-# and frame timing jitter. We request 1ms resolution for the duration of
-# the screensaver to ensure smooth 60fps+ animations.
-#
-# Windows 11 may stop honouring that request while it deems the process invisible or inaudible (documented for
-# timeBeginPeriod; observed 12 Dec: hidden runs went over to 15.6 ms ticks and stayed there, so Qt Quick's 5 ms
-# update-request timer fired on those ticks: ~50 frames a second, a quarter of them 31 ms late). The process opts out
-# of that power throttling, so the request is always honoured: ProcessPowerThrottling with
-# PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION controlled and cleared. It keeps the app's own 1 ms request in force;
-# it changes no cadence, pacing or presentation.
-_winmm = None
-_timer_resolution_set = False
-_PROCESS_POWER_THROTTLING = 4                    # PROCESS_INFORMATION_CLASS.ProcessPowerThrottling
-_POWER_THROTTLING_CURRENT_VERSION = 1
-_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION = 0x4
-
-
-class _PowerThrottlingState(ctypes.Structure):
-    _fields_ = [("Version", ctypes.c_uint32), ("ControlMask", ctypes.c_uint32), ("StateMask", ctypes.c_uint32)]
-
-
-def _keep_timer_resolution_when_invisible() -> bool:
-    """Opt this process out of Windows 11's timer-resolution throttling (see above). True when Windows accepted it;
-    earlier Windows refuses the flag and keeps honouring the request anyway."""
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)   # its own prototypes, not windll's shared ones
-    kernel32.GetCurrentProcess.restype = ctypes.c_void_p
-    set_information = kernel32.SetProcessInformation
-    set_information.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_ulong]
-    set_information.restype = ctypes.c_int
-    state = _PowerThrottlingState(_POWER_THROTTLING_CURRENT_VERSION, _POWER_THROTTLING_IGNORE_TIMER_RESOLUTION, 0)
-    return bool(set_information(kernel32.GetCurrentProcess(), _PROCESS_POWER_THROTTLING, ctypes.byref(state),
-                                ctypes.sizeof(state)))
-
-def _set_windows_timer_resolution(resolution_ms: int = 1) -> bool:
-    """Request higher timer resolution on Windows for smoother animations.
-    
-    Args:
-        resolution_ms: Desired timer resolution in milliseconds (1-15)
-    
-    Returns:
-        True if resolution was set successfully
-    """
-    global _winmm, _timer_resolution_set
-    if sys.platform != 'win32':
-        return False
-    if _timer_resolution_set:
-        return True
-    try:
-        _winmm = ctypes.windll.winmm
-        result = _winmm.timeBeginPeriod(resolution_ms)
-        if result == 0:  # TIMERR_NOERROR
-            _timer_resolution_set = True
-            try:
-                kept = _keep_timer_resolution_when_invisible()
-            except Exception as e:
-                kept = False
-                logger.debug("[MAIN] Exception suppressed: %s", e)
-            logger.info("[MAIN] Timer resolution kept while the saver is invisible: %s", kept)
-            return True
-    except Exception as e:
-        logger.debug("[MAIN] Exception suppressed: %s", e)
-    return False
-
-def _restore_windows_timer_resolution(resolution_ms: int = 1) -> None:
-    """Restore default Windows timer resolution."""
-    global _winmm, _timer_resolution_set
-    if not _timer_resolution_set or _winmm is None:
-        return
-    try:
-        _winmm.timeEndPeriod(resolution_ms)
-        _timer_resolution_set = False
-    except Exception as e:
-        logger.debug("[MAIN] Exception suppressed: %s", e)
 
 
 _EXIT_AFTER_PREFIX = "--exit-after"
@@ -827,163 +725,8 @@ def main(*, entrypoint: str = "main"):
         if debug_console_requested(sys.argv):
             open_debug_console()
 
-    # ``--log-dir=<path>`` redirects the log root (harness scratch folders). It must be bound
-    # before ``--fresh`` clears the resolved directory, never after, so a harness can never wipe
-    # the operator's own logs.
-    from core.diagnostics.experiment_flags import parse_experiment_flags
+    start = AppStart(sys.argv, name="ShittyRandomPhotoScreenSaver", diagnostic_build=diagnostic_build)
 
-    _log_dir_request = parse_experiment_flags(sys.argv).log_dir
-    if _log_dir_request:
-        set_forced_log_dir(_log_dir_request)
-
-    fresh_mode = '--fresh' in sys.argv
-    fresh_result: tuple[Path, int] | None = None
-    if fresh_mode:
-        fresh_result = clear_logs_for_fresh_start(
-            diagnostic_build=diagnostic_build,
-        )
-
-    logging_profile = resolve_logging_bootstrap_profile(
-        sys.argv[1:],
-        diagnostic_build=diagnostic_build,
-    )
-    debug_mode = logging_profile.debug
-    verbose_mode = logging_profile.verbose
-    perf_mode = logging_profile.perf
-    usage_mode = logging_profile.usage
-    handle_attribution_mode = logging_profile.handle_attribution
-    setup_logging(
-        debug=debug_mode,
-        verbose=verbose_mode,
-        perf=perf_mode,
-        usage=usage_mode,
-        handle_attribution=handle_attribution_mode,
-        viz=logging_profile.viz,
-        geo=logging_profile.geo,
-        settings_trace=logging_profile.settings_trace,
-        lifecycle=logging_profile.lifecycle,
-        cache_trace=logging_profile.cache_trace,
-        steam_trace=logging_profile.steam_trace,
-        feeds_trace=logging_profile.feeds_trace,
-        studio_trace=logging_profile.studio_trace,
-        diagnostic_build=diagnostic_build,
-    )
-    # Deep publication->Quick->draw timing is intentionally separate from the
-    # normal logging bootstrap. Only the explicit CLI flag creates its binary
-    # ring/writer; diagnostic-all must never admit it implicitly.
-    from core.performance.frame_trace import (
-        frame_trace_admission,
-        start_frame_trace,
-        windows_native_command_line_args,
-    )
-
-    # An OS-launched frozen SCR may have two observable argument surfaces.
-    # Check both once at startup. Never turn tracing on automatically merely
-    # because this is the Diagnostic build, and never log arbitrary arguments.
-    _trace_native_argv = windows_native_command_line_args()
-    _trace_admission = frame_trace_admission(sys.argv[1:], _trace_native_argv)
-    frame_trace = start_frame_trace(
-        get_log_dir(), sys.argv[1:], native_argv=_trace_native_argv,
-    )
-    if diagnostic_build or frame_trace is not None:
-        logger.info(
-            "[FRAME_TRACE] admission python_requested=%s native_requested=%s "
-            "active=%s stack_requested=%s log_dir=%s",
-            _trace_admission["python_requested"],
-            _trace_admission["native_requested"],
-            frame_trace is not None,
-            _trace_admission["stack_requested"],
-            get_log_dir(),
-        )
-    if frame_trace is not None:
-        logger.info(
-            "[FRAME_TRACE] binary path=%s writer_alive=%s",
-            frame_trace.path, frame_trace.describe()["writer_alive"],
-        )
-    # Route Qt/QML engine messages (binding TypeErrors, missing properties,
-    # shader/component errors) into a bounded, rotating screensaver_qml.log.
-    # These emit through Qt's own stderr channel, invisible to the Python log
-    # pipeline; capture them always so QML issues are diagnosable from files,
-    # not just the console. Console output is preserved.
-    try:
-        from core.logging.qt_message_capture import install_qt_message_capture
-
-        _qml_capture_path = install_qt_message_capture(get_log_dir())
-        logger.info(
-            "[QT_CAPTURE] QML/Qt message capture active at %s",
-            _qml_capture_path or "unavailable",
-        )
-    except Exception:
-        logger.debug("[QT_CAPTURE] Failed to install QML/Qt message capture", exc_info=True)
-    # Parse the opt-in diagnostic experiment admissions once, here, and activate
-    # them deliberately before any engine/visualizer construction so the P1
-    # boundary telemetry is admitted (or, in ordinary launches, provably absent).
-    # This is a diagnostics resolver, not a product feature gate.
-    try:
-        from core.diagnostics.experiment_flags import (
-            activate_experiment_flags,
-            parse_experiment_flags,
-        )
-
-        _experiment_flags = activate_experiment_flags(
-            parse_experiment_flags(sys.argv)
-        )
-        if _experiment_flags.lifecycle_telemetry_admitted:
-            logger.info(
-                "[DIAG] Visualizer switch telemetry admitted (abc_drive=%s, "
-                "viz_switch_telemetry=%s)",
-                _experiment_flags.abc_drive,
-                _experiment_flags.viz_switch_telemetry,
-            )
-    except Exception:
-        logger.exception("[DIAG] Failed to activate diagnostic experiment flags")
-    diagnostic_record = None
-    diagnostic_close = None
-    native_fault_capture_requested = bool(
-        diagnostic_build
-        or not is_compiled_runtime()
-        or logging_profile.debug
-        or logging_profile.verbose
-    )
-    if native_fault_capture_requested:
-        from core.logging.crash_capture import (
-            close_diagnostic_crash_capture,
-            enable_diagnostic_crash_capture,
-            record_diagnostic_stage,
-        )
-
-        diagnostic_close = close_diagnostic_crash_capture
-        crash_path = enable_diagnostic_crash_capture(
-            get_log_dir(),
-            allow_runtime_capture=bool(
-                not is_compiled_runtime()
-                or logging_profile.debug
-                or logging_profile.verbose
-            ),
-        )
-        logger.info(
-            "[NATIVE_FAULT_CAPTURE] active=%s path=%s",
-            bool(crash_path),
-            crash_path or "unavailable",
-        )
-        if diagnostic_build:
-            diagnostic_record = record_diagnostic_stage
-            diagnostic_record("main_logging_ready")
-    if fresh_result is not None:
-        fresh_log_dir, fresh_deleted = fresh_result
-        logger.info(
-            "[FRESH] Cleared %s log files from %s before startup",
-            fresh_deleted,
-            fresh_log_dir,
-        )
-    
-    logger.info("=" * 60)
-    logger.info("ShittyRandomPhotoScreenSaver Starting")
-    logger.info("=" * 60)
-    
-    # Startup should not pay the recursive pycache-cleanup cost in script mode.
-    # Exit cleanup is still retained for local developer hygiene.
-    
     # Parse command-line arguments
     mode, preview_hwnd = parse_screensaver_args()
     if entrypoint_token == "main_dashboard":
@@ -992,122 +735,13 @@ def main(*, entrypoint: str = "main"):
         entrypoint_name = "main_diagnostic"
     else:
         entrypoint_name = "main"
-    desktop = desktop_name()
-    logger.info(
-        "[STARTUP] entrypoint=%s mode=%s frozen=%s executable=%s build_flavour=%s desktop=%s",
-        entrypoint_name,
-        mode.value,
-        _is_frozen_build(),
-        Path(getattr(sys, "executable", "") or "").name or "<unknown>",
-        get_build_flavour(),
-        desktop,
-    )
-    # Every worker has returned above: this process is the app itself. The one place that lets it play its own sounds.
-    from core.audio import admission
-
-    admission.admit(desktop)
-    if diagnostic_record is not None:
-        diagnostic_record(
-            "main_mode_parsed",
-            entrypoint=entrypoint_name,
-            mode=mode.value,
-        )
-
-    # Diagnostic-only: name the exact local Git commit for script/dev debug logs.
-    # No-op in compiled builds and when debug logging is off; never derails startup.
-    log_source_head()
-
-    # Enable High DPI scaling BEFORE creating QApplication
-    QApplication.setHighDpiScaleFactorRoundingPolicy(
-        Qt.HighDpiScaleFactorRoundingPolicy.PassThrough
-    )
-
-    # Configure Qt Quick/OpenGL globally BEFORE creating QApplication.
-    try:
-        # The Graphics Backend setting, read once here (the --graphics-backend= switch overrides it).
-        # PREVIEW (/p, Windows' Screen Saver dialog) shows nothing: it is not a product start, so it neither reads
-        # the setting nor reads or keeps the Vulkan start records (it would eat a real start's crash record), and it
-        # starts the cheapest backend, OpenGL, never a Vulkan instance for nothing.
-        preview = mode is ScreensaverMode.PREVIEW
-        quick_bootstrap = configure_quick_graphics(reason="startup", from_setting=not preview,
-                                                   backend="opengl" if preview else None)
-        fmt = quick_bootstrap.surface_format
-        logger.info(
-            "Qt Quick bootstrap configured (loop=%s, api=%s, gl=%s.%s, "
-            "profile=%s, swap=%s, interval=%s, depth=%s, stencil=%s, qml=%s)",
-            quick_bootstrap.render_loop,
-            quick_bootstrap.graphics_api,
-            fmt.majorVersion(),
-            fmt.minorVersion(),
-            fmt.profile(),
-            fmt.swapBehavior(),
-            fmt.swapInterval(),
-            fmt.depthBufferSize(),
-            fmt.stencilBufferSize(),
-            quick_bootstrap.qml_root,
-        )
-    except Exception as e:
-        logger.exception("Failed to configure Qt Quick graphics bootstrap: %s", e)
-        raise
-    
-    # Create Qt application
-    app = QApplication(sys.argv)
-    from core.screen_labels import follow_screens
-
-    follow_screens(app)         # before anything else listens to the screens: they ask it whose monitor each one is
-    app.setApplicationName(APP_EXE_NAME)                    # the two name the folder of the core's files
-    app.setOrganizationName("ShittyRandomPhotoScreenSaver")
-    try:
-        app.setApplicationVersion(APP_VERSION)
-    except Exception:
-        logger.debug("[MAIN] Failed to set application version")
-
-    # The application icon (ui/app_icon.py, its one owner) before any window exists, so the taskbar, the tray
-    # and every window share it: Qt never reads the executable's embedded icon by itself.
-    try:
-        from ui.app_icon import application_icon, application_icon_source
-        app_icon = application_icon()
-        if app_icon.isNull():
-            logger.warning("[ICON] No application icon found; windows show the default icon")
-        else:
-            app.setWindowIcon(app_icon)
-            logger.info("[ICON] Application icon from %s", application_icon_source())
-    except Exception:
-        logger.warning("[ICON] Failed to set the application icon", exc_info=True)
-
-    # One per-decode ceiling for every process (Docs/Reference/Image_Quality.md, Decoding). Wallpapers decode in the
-    # image workers; this process decodes only icons, artwork and feed images.
-    from rendering.image_decode import DECODE_CAP_MB, configure_qt_decode_cap
-
-    configure_qt_decode_cap()
-    logger.info("Qt image decode cap: %d MB per image", DECODE_CAP_MB)
-    
-    # Qt's private image pool must keep its threads: recreating them every
-    # rotation leaks GL-driver per-thread state (R-97).
-    from core.native_threads import retain_qt_gui_pool_threads
-    if retain_qt_gui_pool_threads():
-        logger.info("[THREADS] Qt image pool threads retained (no idle expiry)")
-    else:
-        logger.warning("[THREADS] Qt image pool not reachable; its threads keep the default 30 s expiry")
-
-    logger.info("Qt Application created: %s", app.applicationName())
-    if diagnostic_record is not None:
-        diagnostic_record("qapplication_created")
-    logger.debug("High DPI scaling enabled")
-
-    # Register bundled custom fonts before any widgets are created
-    from ui.font_registration import ensure_custom_fonts
-    ensure_custom_fonts()
-    logger.debug("Custom fonts registered")
+    start.announce(entrypoint_name, mode.value)
+    app = start.make_application(draws=mode is not ScreensaverMode.PREVIEW)
 
     from core.diagnostics.experiment_flags import profile_cpu_admitted
 
     # Route to appropriate mode
     exit_code = 0
-    
-    # Set Windows timer resolution for smoother animations (RUN mode only)
-    timer_res_set = False
-    
     try:
         if mode == ScreensaverMode.CONFIG:
             run_requested = False
@@ -1152,13 +786,8 @@ def main(*, entrypoint: str = "main"):
                     if only_display is not None:
                         logger.info("[DISPLAY] --only-display %d: the saver's windows use that screen only",
                                     only_display)
-            # Request 1ms timer resolution for smooth animations only when RUN is admitted.
             if exit_code != 2:
-                timer_res_set = _set_windows_timer_resolution(1)
-                if timer_res_set:
-                    logger.info("Windows timer resolution set to 1ms for smooth animations")
-                else:
-                    logger.debug("Could not set Windows timer resolution (non-Windows or failed)")
+                start.smooth_timer()
             if exit_code != 2 and profile_cpu_admitted():
                 import cProfile
 
@@ -1166,8 +795,8 @@ def main(*, entrypoint: str = "main"):
                 profiler.enable()
                 exit_code = run_screensaver(
                     app,
-                    usage_enabled=usage_mode,
-                    handle_attribution_enabled=handle_attribution_mode,
+                    usage_enabled=start.logging_profile.usage,
+                    handle_attribution_enabled=start.logging_profile.handle_attribution,
                     exit_after_seconds=exit_after_seconds,
                 )
                 profiler.disable()
@@ -1180,8 +809,8 @@ def main(*, entrypoint: str = "main"):
             elif exit_code != 2:
                 exit_code = run_screensaver(
                     app,
-                    usage_enabled=usage_mode,
-                    handle_attribution_enabled=handle_attribution_mode,
+                    usage_enabled=start.logging_profile.usage,
+                    handle_attribution_enabled=start.logging_profile.handle_attribution,
                     exit_after_seconds=exit_after_seconds,
                 )
             
@@ -1195,128 +824,7 @@ def main(*, entrypoint: str = "main"):
     except Exception as e:
         logger.exception(f"Fatal error in main: {e}")
         exit_code = 1
-    finally:
-        # Restore Windows timer resolution if we changed it
-        if timer_res_set:
-            _restore_windows_timer_resolution(1)
-            logger.debug("Windows timer resolution restored to default")
-    
-    # Process exit fence for every network family (the engine closes it earlier
-    # on its own exit path; Settings-only runs reach it here). Lookups still in
-    # progress return at once, so pool workers joined at interpreter exit are
-    # never held by a stalled DNS server.
-    from core.network.bounded_dns import close_network_admission
-
-    close_network_admission()
-
-    # Stop the independent binary frame tracer before ordinary logger teardown.
-    # It owns no logger handler and therefore has its own explicit durability edge.
-    if frame_trace is not None:
-        from core.performance.frame_trace import close_frame_trace
-
-        frame_trace_metrics = close_frame_trace() or {}
-        logger.info("[FRAME_TRACE] closed metrics=%r", frame_trace_metrics)
-
-    settings_persistence = flush_and_close_settings_persistence(timeout=5.0)
-    logger.info(
-        "[SETTINGS_PERSIST] enqueued=%d coalesced=%d writes=%d failed=%d "
-        "high_water=%d lag_avg_ms=%.3f lag_max_ms=%.3f write_avg_ms=%.3f "
-        "write_max_ms=%.3f flush_max_ms=%.3f close_ms=%.3f timed_out=%s",
-        int(settings_persistence.get("enqueued", 0)),
-        int(settings_persistence.get("coalesced", 0)),
-        int(settings_persistence.get("writes_completed", 0)),
-        int(settings_persistence.get("writes_failed", 0)),
-        int(settings_persistence.get("queue_high_water", 0)),
-        float(settings_persistence.get("writer_lag_avg_ms", 0.0)),
-        float(settings_persistence.get("writer_lag_max_ms", 0.0)),
-        float(settings_persistence.get("write_avg_ms", 0.0)),
-        float(settings_persistence.get("write_max_ms", 0.0)),
-        float(settings_persistence.get("flush_max_ms", 0.0)),
-        float(settings_persistence.get("close_duration_ms", 0.0)),
-        bool(settings_persistence.get("close_timed_out", False)),
-    )
-    durability_state = terminal_settings_durability_state(settings_persistence)
-    if durability_state == "failed":
-        logger.warning(
-            "[SETTINGS_PERSIST] Terminal durability boundary was not clean: %r",
-            settings_persistence,
-        )
-        if diagnostic_record is not None:
-            diagnostic_record(
-                "settings_persistence_close_failure",
-                queue_depth=settings_persistence.get("queue_depth", 0),
-                writes_failed=settings_persistence.get("writes_failed", 0),
-                close_timed_out=settings_persistence.get("close_timed_out", False),
-                last_submitted_revision=settings_persistence.get("last_submitted_revision", 0),
-                last_durable_revision=settings_persistence.get("last_durable_revision", 0),
-            )
-    elif durability_state == "recovered":
-        logger.warning(
-            "[SETTINGS_PERSIST] Historical write failure recovered; final state is durable "
-            "(failed=%d submitted_revision=%d durable_revision=%d)",
-            int(settings_persistence.get("writes_failed", 0)),
-            int(settings_persistence.get("last_submitted_revision", 0)),
-            int(settings_persistence.get("last_durable_revision", 0)),
-        )
-
-    from rendering.quick.bootstrap import leave_compiles_behind
-
-    leave_compiles_behind(exit_code)
-    logger.info("=" * 60)
-    logger.info(f"ShittyRandomPhotoScreenSaver Exiting (code={exit_code})")
-    logger.info("=" * 60)
-    if diagnostic_record is not None:
-        diagnostic_record("main_return", exit_code=exit_code)
-
-    # Qt/QML diagnostics are a separate direct sidecar. Snapshot + flush them
-    # while ordinary logging is still alive so the main log records whether the
-    # process observed any Qt/QML messages. The capture itself remains installed
-    # until atexit so QApplication/Qt teardown can still emit into the sidecar.
-    try:
-        from core.logging.qt_message_capture import (
-            flush_qt_message_capture,
-            get_qt_message_capture_metrics,
-        )
-
-        qt_capture_metrics = get_qt_message_capture_metrics()
-        qt_levels = qt_capture_metrics.get("counts_by_level", {})
-        logger.info(
-            "[QT_CAPTURE] pre-exit snapshot session=%s messages=%d "
-            "warning=%d error=%d critical=%d write_errors=%d path=%s",
-            qt_capture_metrics.get("session_id") or "-",
-            int(qt_capture_metrics.get("message_count", 0)),
-            int(qt_levels.get("WARNING", 0)),
-            int(qt_levels.get("ERROR", 0)),
-            int(qt_levels.get("CRITICAL", 0)),
-            int(qt_capture_metrics.get("write_errors", 0)),
-            qt_capture_metrics.get("path") or "unavailable",
-        )
-        if not flush_qt_message_capture():
-            logger.warning("[QT_CAPTURE] Sidecar flush failed before ordinary log close")
-    except Exception:
-        logger.debug("[QT_CAPTURE] Pre-exit snapshot failed", exc_info=True)
-
-    # Flush ordinary telemetry before final close so every out-of-process
-    # diagnostic/parser sees a complete terminal record. Production teardown
-    # must never import or execute tools: parsers consume logs after the app
-    # exits and therefore cannot change runtime/exit semantics.
-    logging_flushed_before_close = flush_logging()
-    if not logging_flushed_before_close and diagnostic_record is not None:
-        diagnostic_record(
-            "ordinary_logging_pre_close_flush_timeout",
-        )
-
-    logging_metrics = flush_and_close_logging()
-    if logging_metrics.get("flush_timed_out") and diagnostic_record is not None:
-        diagnostic_record(
-            "ordinary_logging_flush_timeout",
-            queue_depth=logging_metrics.get("queue_depth", 0),
-            writer_alive=logging_metrics.get("writer_alive", False),
-        )
-    
-    if diagnostic_close is not None:
-        diagnostic_close()
-    return exit_code
+    return start.end(exit_code)
 
 
 if __name__ == "__main__":

@@ -256,14 +256,13 @@ audit, 24 Dec):
     paths and recognition are the same to the byte.
   - No program name and no mark in the entry before the player has a build: a Screensaver somebody renamed would pass
     for it. They come with step 11.
-- [ ] **Before the first window,** what `main()` of `main.py` sets up for every product that draws moves into
-      `engine/app_start.py`, which both main files call, in a commit of its own: before the application (render loop,
-      scale rounding, graphics), the application (screens followed first, names, icon, decode limit, picture threads,
-      fonts), the run (the 1 ms timer, the backend, no quit with the last window) and the end (timer, network, settings,
-      compiles left behind, logs). It loads neither engine nor sources, which one line of `main.py` does today, so the
-      player cannot import that file. Two traps: the application's two *names* decide where compiled pipelines are kept,
-      so the player uses the same; and an end without `leave_compiles_behind` waits for the driver. *Proof:* the order
-      of the steps is recorded for both, and no engine is loaded (the control: one import of it).
+- [~] **The start and the end that all three programs share** (built, 2 January 2027: `engine/app_start.py`, called by
+      `main.py` and `main_player.py`; [what it
+      does](../../Architecture/Application_Kernel.md#the-start-and-the-end-of-a-program), `tests/test_app_start.py`).
+      The player takes the two names of the application from it, which decide where compiled pipelines are kept. Three
+      things its window still brings in `main_player.py`: `start_app_backend()` right before it and never without one,
+      `setQuitOnLastWindowClosed(False)`, and `ApplicationKernel.run`. The question for `--music` goes straight behind
+      the gate, above everything of this.
 - **Each product remembers its own Vulkan starts** (built, 2 January 2027: `state/graphics_backend/<product>/`), so a
   player that dies at its start never puts the Screensaver on OpenGL. A player started minimised draws nothing, so its
   record stays open until it is shown or quits.
@@ -678,7 +677,7 @@ filled, and each is measured again when it is.
 | | Piece | After |
 | --- | --- | --- |
 | 0 | The probe: a hosted window with one mode in it and nothing else, on the test desktop. Styles and snap of the two ways; how long a step of its edge holds the program; by how many frames the card trails; whether the picture goes on during the drag and at the press. Then once visibly, by the lead, on two monitors: full screen against R-63 | |
-| 1 | `engine/app_start.py` | |
+| 1 | `engine/app_start.py` (built) | |
 | 2 | The surface, its three steps | |
 | 3 | The binding parted, the card that fills its place | the owner's change of mode |
 | 4 | The player's window: its class and its life | 0, 1 |

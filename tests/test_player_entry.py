@@ -81,30 +81,38 @@ def test_the_player_starts_on_its_own_settings_and_leaves_the_others_as_they_wer
     assert "The player runs as SMP" in log and "Application kernel ended" in log and "ERROR" not in log
 
 
-@pytest.mark.parametrize("fault", ("its kernel", "its settings' folder"))
-def test_a_start_that_fails_says_so_and_still_saves_and_closes(monkeypatch, tmp_path, fault):
-    """Whoever started it learns from the exit code; what was changed until then is written, or the log says it is not."""
-    from core.logging import logger
-    from core.settings import persistence
+class _Start:
+    """``AppStart`` as the entry uses it; what is told to it is kept."""
+    told: list = []
 
-    saved, said = [], []
+    def __init__(self, _argv, **told) -> None:
+        self.told.append(told)
+
+    def end(self, code, *, unsaved_code):
+        self.told.append((code, unsaved_code))
+        return code
+
+
+@pytest.fixture
+def told(monkeypatch):
+    from engine import app_start
+
+    monkeypatch.setattr(_Start, "told", [])
+    monkeypatch.setattr(app_start, "AppStart", _Start)
+    monkeypatch.setattr(app_start, "before_qt", lambda: None)
     monkeypatch.setattr(sys, "argv", ["main_player.py", gate.SMP_FLAG])
-    monkeypatch.setattr(main_player, "_start_logging", lambda: None)
-    monkeypatch.setattr("core.network.bounded_dns.close_network_admission", lambda: None)
-    monkeypatch.setattr("core.native_threads.configure_native_thread_pools", lambda: None)
-    monkeypatch.setattr(logger, "flush_and_close_logging", lambda: said.append("closed"))
-    metrics = {"last_submitted_revision": 3, "last_durable_revision": 3 if fault == "its kernel" else 2}
-    monkeypatch.setattr(persistence, "flush_and_close_settings_persistence", lambda **_kw: saved.append(1) or metrics)
+    return _Start.told
 
-    def run():
-        if fault == "its kernel":
-            raise RuntimeError("no kernel")
 
-    monkeypatch.setattr(main_player, "_run", run)
-    assert main_player.main() == 1 and saved == [1] and said == ["closed"]
-    metrics["last_durable_revision"] = 3
-    monkeypatch.setattr(main_player, "_run", lambda: None)
-    assert main_player.main() == 0 and saved == [1, 1]
+def test_a_start_that_fails_says_so_and_still_ends(monkeypatch, told):
+    """Whoever started it learns from the exit code, also when only the last changes are not on the disk (``AppStart.end``)."""
+    def no_kernel(_start):
+        raise RuntimeError("no kernel")
+
+    monkeypatch.setattr(main_player, "_run", no_kernel)
+    assert main_player.main() == 1 and told[1:] == [(1, 1)]
+    monkeypatch.setattr(main_player, "_run", lambda _start: None)
+    assert main_player.main() == 0 and told[3:] == [(0, 1)]
 
 
 def test_a_worker_of_the_player_loads_nothing_for_its_main_file(tmp_path):
@@ -113,17 +121,24 @@ def test_a_worker_of_the_player_loads_nothing_for_its_main_file(tmp_path):
     assert not [name for name in loaded if name.partition(".")[0] in ("PySide6", "core", "engine", "ui", "rendering", "numpy")]
 
 
-def test_the_players_logs_have_a_folder_of_their_own(monkeypatch, tmp_path):
+def test_the_players_logs_have_a_folder_of_their_own(monkeypatch, tmp_path, told):
     from core.logging import logger
+    from engine import app_start
 
+    monkeypatch.setattr(main_player, "_run", lambda _start: None)
+    main_player.main()
+    monkeypatch.undo()
     monkeypatch.setattr(logger, "_ACTIVE_LOG_DIR", None)
     monkeypatch.setattr(logger, "_FORCED_LOG_DIR", tmp_path)
-    monkeypatch.setattr(logger, "setup_logging", lambda **_asked: None)
-    monkeypatch.setattr(sys, "argv", ["main_player.py", gate.SMP_FLAG])
-    main_player._start_logging()
-    assert logger.get_log_dir() == tmp_path / "player"
-    monkeypatch.setattr(sys, "argv", ["main_player.py", gate.SMP_FLAG, f"--log-dir={tmp_path / 'asked'}"])
-    main_player._start_logging()
+    monkeypatch.setattr(app_start, "setup_logging", lambda **_asked: None)
+    (tmp_path / "the_screensavers.log").write_text("keep", "utf-8")
+    start = app_start.AppStart.__new__(app_start.AppStart)
+    start.argv = ["main_player.py", gate.SMP_FLAG, "--fresh"]
+    start._open_logs(False, told[0]["log_folder"])
+    assert logger.get_log_dir() == tmp_path / "player" and (tmp_path / "the_screensavers.log").is_file()
+    monkeypatch.setattr(logger, "_ACTIVE_LOG_DIR", None)
+    start.argv = ["main_player.py", gate.SMP_FLAG, f"--log-dir={tmp_path / 'asked'}"]
+    start._open_logs(False, told[0]["log_folder"])
     assert logger.get_log_dir() == tmp_path / "asked"
 
 

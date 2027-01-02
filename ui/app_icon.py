@@ -1,8 +1,8 @@
 """The application icon's one owner: where ``SRPSS.ico`` is, and the icon every product window carries.
 
-``main.py`` sets the application icon from :func:`application_icon` right after constructing the application, and every
-standalone top-level window that has a taskbar button of its own (the Studio) applies the same icon with
-:func:`apply_application_icon`. Qt never reads the executable's embedded icon by itself: it registers its window class
+A program's start (``engine/app_start.py``) sets the application icon from :func:`application_icon` right after
+constructing the application, and every standalone top-level window that has a taskbar button of its own (the Studio)
+applies the same icon with :func:`apply_application_icon`. Qt never reads the executable's embedded icon by itself: it registers its window class
 with an ``IDI_ICON1`` resource, which Nuitka's icon resource does not carry, so a top-level ``HWND`` without an icon
 shows Windows' default application box on the taskbar.
 

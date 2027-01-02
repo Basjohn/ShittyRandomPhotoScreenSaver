@@ -205,7 +205,7 @@ def test_every_qt_decode_runs_under_the_cap(tmp_path: Path) -> None:
 
 
 def test_the_cap_has_one_owner() -> None:
-    """Only ``rendering/image_decode.py`` sets Qt's limit; ``main.py`` calls it."""
+    """Only ``rendering/image_decode.py`` sets Qt's limit; every start calls it."""
     root = Path(__file__).resolve().parents[1]
     owners = []
     for folder in ("core", "engine", "rendering", "ui", "widgets", "sources", "utils"):
@@ -213,5 +213,4 @@ def test_the_cap_has_one_owner() -> None:
             if "setAllocationLimit(" in path.read_text(encoding="utf-8", errors="ignore"):
                 owners.append(path.relative_to(root).as_posix())
     assert owners == ["rendering/image_decode.py"]
-    main_text = (root / "main.py").read_text(encoding="utf-8")
-    assert "configure_qt_decode_cap()" in main_text and "setAllocationLimit(" not in main_text
+    assert "configure_qt_decode_cap()" in (root / "engine" / "app_start.py").read_text(encoding="utf-8")

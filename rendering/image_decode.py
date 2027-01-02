@@ -34,8 +34,8 @@ class DecodeRefused(ValueError):
 
 
 def configure_qt_decode_cap() -> None:
-    """Set Qt's per-decode allocation limit to the cap. ``main.py`` calls it at start and ``decode_qimage`` before every
-    decode, so an image worker loads Qt's GUI library only when it first decodes with Qt, never while idle."""
+    """Set Qt's per-decode allocation limit to the cap. Every program calls it at its start and ``decode_qimage`` before
+    every decode, so an image worker loads Qt's GUI library only when it first decodes with Qt, never while idle."""
     from PySide6.QtGui import QImageReader
 
     QImageReader.setAllocationLimit(DECODE_CAP_MB)
