@@ -86,6 +86,11 @@ status.
 
 #### Other hygiene
 
+- [ ] Side defect, old (found 2 January 2027): QML says "Binding loop detected" in Fullscreen Edit for `offsetX`,
+  `place` and `offsetFits` of the preset's name and for the title's `drawnHeight` (`ExpandedVisualizerOverlays.qml`), to
+  be seen in `tests/test_visualizer_expansion_fullscreen_edit.py` and `tests/test_system_stats_over_fullscreen.py`. The
+  pictures are right; each loop costs a second evaluation and hides a real one.
+
 - [ ] Cleaning, when the machine is idle (list of 25 Dec; look first, then delete). *Agents' worktrees:* all merged ones
   are gone (26 Dec); the pictures the operator has not seen lie in main's `.artifacts/evidence/settings/alignment` and
   `.artifacts/evidence/display/slot_preview/20261223_last`. Left: the two of the dropped ice, `aa33b6eefd6bf4bb4` and

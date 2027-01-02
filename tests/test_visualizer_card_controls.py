@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QCoreApplication, QEvent, QPointF, Qt
-from PySide6.QtGui import QGuiApplication, QMouseEvent
+from PySide6.QtGui import QColor, QGuiApplication, QMouseEvent
 from PySide6.QtQuick import QQuickItem
 from shiboken6 import isValid
 
@@ -66,13 +66,8 @@ def test_a_card_has_one_set_of_controls_made_and_ended_with_it(display):
     assert scene._visualizer_controls is None and root.property("visualizerControls") is None
     assert _laid_over(display) == []
 
-    told = {"hoverEditHeld": True, "cameraResetAvailable": True, "expandedDisplay": True}
-    scene.set_hover_edit_held(True)
-    scene.set_visualizer_camera_reset_available(True)
-    scene.set_visualizer_expand_glyph(True, True)
     _ordinary(display)
     card, controls = scene.visualizer_surface.shell, scene._visualizer_controls
-    assert {name: controls.property(name) for name in told} == told           # what stood before there was a card
     assert controls.property("shell") is card
     made = len(root.findChildren(QQuickItem, "visualizerCardControls"))
     _ordinary(display, extent=(300.0, 200.0))
@@ -96,6 +91,142 @@ def test_a_card_has_one_set_of_controls_made_and_ended_with_it(display):
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     assert not isValid(controls) and not isValid(card)
     _run(display, 30)
+
+
+@pytest.mark.qt
+def test_what_stood_before_there_was_a_card_is_told_to_its_controls(display):
+    """A glyph nobody told of stays missing until its next change. What the full screen overlays are told is looked at
+    by their own tests."""
+    scene = display.scene
+    scene.set_hover_edit_held(True)
+    scene.set_visualizer_camera_reset_available(True)
+    scene.set_visualizer_studio_rotate_glyphs(True, True)
+    scene.set_visualizer_display_transfer_available(True, True)
+    scene.set_visualizer_expand_glyph(True, True, sides=(True, True))
+    scene.set_visualizer_control_hints_available(True)
+    scene._set_visualizer_overlay_editing(True)
+    scene._perf_hud_enabled = True
+    scene.apply_input_state(QuickInputState(
+        screen_index=0, runtime_generation=1, interaction_mode_enabled=True, widget_glow_on_hover=True,
+        widget_glow_on_click=True, widget_glow_intensity=0.5, widget_glow_distance=9.0,
+        widget_glow_color=(10, 20, 30, 40), widget_glow_jedi_mode=True, always_show_glyphs=False,
+        show_3d_control_hints=False))
+    scene.scene_root.setProperty("pausedDimOpacity", 0.25)
+    told = {
+        "hoverEditHeld": True, "cameraResetAvailable": True, "studioGlyphAvailable": True,
+        "contentRotateGlyphAvailable": True, "displayTransferLeftAvailable": True,
+        "displayTransferRightAvailable": True, "expandGlyphAvailable": True, "expandedDisplay": True,
+        "expandLeftAvailable": True, "expandRightAvailable": True, "controlHintsAvailable": True,
+        "expandedOverlayEditing": True, "perfHudEnabled": True, "widgetGlowAdmitted": True, "widgetGlowOnHover": True,
+        "widgetGlowOnClick": True, "widgetGlowIntensity": 0.5, "widgetGlowDistance": 9.0,
+        "widgetGlowColor": QColor(10, 20, 30, 40), "widgetGlowJediMode": True, "alwaysShowGlyphs": False,
+        "show3DControlHints": False}
+    assert scene._visualizer_controls is None
+    _ordinary(display)
+    card, controls = scene.visualizer_surface.shell, scene._visualizer_controls
+    assert {name: controls.property(name) for name in told} == told
+    assert card.property("quietDim") == 0.25                                  # the card's own, laid on by the display
+
+    with pytest.raises(RuntimeError, match="noSuchFact"):                     # not kept as a loose property
+        scene._tell_visualizer_controls(noSuchFact=True)
+
+
+@pytest.mark.qt
+def test_every_signal_of_the_controls_reaches_the_display(display):
+    """Each glyph's own click is pressed by the tests of its feature, some of them only as far as its signal."""
+    scene = display.scene
+    _ordinary(display)
+    controls = scene._visualizer_controls
+    scene.apply_input_state(QuickInputState(screen_index=0, runtime_generation=1, interaction_mode_enabled=True,
+                                            widget_glow_on_hover=True, widget_glow_jedi_mode=True))
+    heard = []
+    ways = (
+        ("presetStepRequested", (-1,), scene.visualizer_preset_step_requested, (-1,)),
+        ("cameraResetRequested", (), scene.visualizer_camera_reset_requested, ()),
+        ("expandGlyphRequested", (True,), scene.visualizer_expand_requested, (True,)),
+        ("expandToSideRequested", (1,), scene.visualizer_expand_to_side_requested, (1,)),
+        ("expandedOverlayTransportRequested", ("next",), scene.visualizer_overlay_transport_requested, ("next",)),
+        ("expandedOverlaySeekRequested", (0.5,), scene.visualizer_overlay_seek_requested, (0.5,)),
+        ("displayTransferHoverChanged", ("transfer_left", True), scene.visualizer_transfer_hover_changed,
+         ("transfer_left", True)),
+        ("hoverEditGlyphRequested", ("studio",), scene.hover_edit_glyph_requested, ("studio", "spotify_visualizer")),
+        ("jediModeRequested", ("hover",), scene.jedi_mode_requested, ("hover", "visualizer")),
+    )
+    for name, _said, product, _told in ways:
+        product.connect(lambda *told, name=name: heard.append((name, told)))
+    for name, said, _product, told in ways:
+        heard.clear()
+        getattr(controls, name).emit(*said)
+        assert heard == [(name, told)], name
+
+    scene._overlay_edit_geometry_listener = lambda: heard.append("edit")
+    scene._visualizer_control_hint_mode = "spectrum"
+    heard.clear()
+    controls.expandedOverlayEditGeometryChanged.emit()
+    controls.controlHintRevealed.emit()
+    assert heard == ["edit"] and controls.property("controlHintShown") is True
+    signals = {line.split("signal ", 1)[1].split("(")[0] for line in _code("VisualizerCardControls.qml").splitlines()
+               if line.startswith("    signal ")}
+    assert signals == {name for name, *_rest in ways} | {"expandedOverlayEditGeometryChanged", "controlHintRevealed"}
+
+
+@pytest.mark.qt
+def test_the_controls_lie_over_all_of_the_card_and_the_glow_under_its_frame(display):
+    scene = display.scene
+    _ordinary(display)
+    card, controls = scene.visualizer_surface.shell, scene._visualizer_controls
+    layer = controls.parentItem()
+    glow = next(item for item in layer.childItems() if item.objectName() == "visualizerInteractionGlowLoader")
+    others = [item for item in layer.childItems() if item not in (controls, glow)]
+    assert len(others) >= 3 and controls.z() > max(item.z() for item in others)
+    frame = next(item for item in layer.childItems() if item.objectName() == "visualizerCardFrame")
+    assert glow.z() < frame.z()
+
+    controls.setProperty("widgetGlowClicked", True)
+    card.setProperty("cardShellEnabled", False)                               # a card that loses its frame: no click's glow
+    assert controls.property("widgetGlowClicked") is False
+
+    _offer(display, reset=False, expand=False)
+    edits = controls.findChild(QQuickItem, "visualizerHoverGlyphLoader")
+    assert edits.property("active") is True
+    card.setProperty("prepareOnly", True)                                     # nobody sees it yet
+    assert edits.property("active") is False
+
+
+@pytest.mark.qt
+def test_an_open_edit_is_told_when_the_card_goes(display):
+    from types import SimpleNamespace
+
+    scene, told = display.scene, []
+    _ordinary(display)
+    before = scene._custom_layout_overlay, scene._custom_layout_session
+    scene._custom_layout_overlay = SimpleNamespace(
+        refresh_content_envelope=lambda: told.append(scene._visualizer_controls))
+    scene._custom_layout_session = object()
+    try:
+        scene.visualizer_surface.detach()
+    finally:
+        scene._custom_layout_overlay, scene._custom_layout_session = before
+    assert told == [None]                                                     # and by then there are no controls to read
+
+
+@pytest.mark.qt
+def test_a_card_that_cannot_be_dressed_leaves_nothing_half_made(display):
+    surface = display.scene.visualizer_surface
+    dresses = surface._shell_changed
+
+    def refuses(shell):
+        dresses(shell)
+        if shell is not None:
+            raise RuntimeError("the controls did not load")
+
+    surface._shell_changed = refuses
+    with pytest.raises(RuntimeError, match="did not load"):
+        surface.attach()
+    assert surface.shell is None and display.scene._visualizer_controls is None
+    surface._shell_changed = dresses
+    surface.attach()
+    assert surface.shell is not None and display.scene._visualizer_controls is not None
 
 
 @pytest.mark.qt

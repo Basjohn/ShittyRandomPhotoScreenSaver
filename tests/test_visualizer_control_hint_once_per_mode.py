@@ -3,7 +3,7 @@
 The session's one set of modes whose hint has played lives in Python (the engine's, handed to each DisplayManager
 generation and from there to every display's scene controller); the lazy QML root, which is rebuilt, only reads a
 bool from it at mode and admission edges and reports the edge where the hint begins to play. The production
-``DisplayScene.qml`` / ``VisualizerPresentation.qml`` and ``QuickSceneController`` run in the hidden
+``DisplayScene.qml`` / ``VisualizerCardControls.qml`` and ``QuickSceneController`` run in the hidden
 native core's hidden host (``HiddenDisplayHost``, never shown); synthetic mouse moves exercise Qt Quick's own hover delivery. Mode ids
 are test-owned 3D modes; nothing pins a timing, a preset or UI wording.
 """

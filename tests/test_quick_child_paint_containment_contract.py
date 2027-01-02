@@ -53,7 +53,8 @@ def test_all_nine_ordinary_presentations_use_the_same_unconditional_card_boundar
         assert 'OverlayWidget {' in source, family
     # The Visualizer is not an ordinary-card child editor; it retains its own
     # independent render/viewport contract.
-    assert 'childPaintContainmentActive' not in _text(QML / 'VisualizerPresentation.qml')
+    for visualizer in ('VisualizerPresentation.qml', 'VisualizerCardControls.qml'):
+        assert 'childPaintContainmentActive' not in _text(QML / visualizer)
 
 
 def test_edit_lock_hides_only_child_overlay_and_never_changes_card_paint() -> None:

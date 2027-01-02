@@ -4,7 +4,7 @@ Operator, 8 Nov: "when we choose edit mode during a fullscreen visualizer we sho
 size/position/placement of the toast and preset text elements and artwork instead of it going back to the full quick
 scene. Like we can most geometry normally."
 
-The bars run the production ``DisplayScene.qml`` / ``VisualizerPresentation.qml`` / ``CustomLayoutOverlay.qml`` and
+The bars run the production ``DisplayScene.qml`` / ``VisualizerCardControls.qml`` / ``CustomLayoutOverlay.qml`` and
 ``QuickSceneController`` in the native core's hidden host (``HiddenDisplayHost``; no window is shown), the real
 ``QuickCustomLayoutOwner`` (its one session, its overlay model and gestures) and a real ``SettingsManager`` in
 ``tmp_path``:

@@ -162,9 +162,13 @@ class VisualizerSurface:
         shell.setProperty("quiet", self._quiet)
         shell.appVolumeStepRequested.connect(self._on_volume_step)
         self._shell, self._item = shell, item
-        self._project_scene_opacity()
-        self._project_material()
-        self._shell_changed(shell)
+        try:
+            self._project_scene_opacity()
+            self._project_material()
+            self._shell_changed(shell)
+        except BaseException:
+            self._drop_shell()                          # half dressed it would be taken for a whole one the next time
+            raise
         self._material_wanted()
         return item
 
@@ -190,6 +194,11 @@ class VisualizerSurface:
         made in Python first can take others of its tree with it."""
 
         self.quiesce()
+        self._drop_shell()
+        self._window = self._parent_item = self._engine = None
+        self._shell_changed = self._placed = self._presented = self._material_wanted = self._left = _nobody
+
+    def _drop_shell(self) -> None:
         shell, item = self._shell, self._item
         if item is not None and isValid(item):
             item.close_native_route()
@@ -200,8 +209,6 @@ class VisualizerSurface:
                 shell.setParent(None)
                 shell.deleteLater()
         self._shell = self._item = None
-        self._window = self._parent_item = self._engine = None
-        self._shell_changed = self._placed = self._presented = self._material_wanted = self._left = _nobody
 
     def forget_dead(self) -> tuple[str, ...]:
         """The names of what died behind our back (the host's scene took it), no longer held from now on."""

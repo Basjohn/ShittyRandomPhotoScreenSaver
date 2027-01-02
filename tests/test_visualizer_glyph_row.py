@@ -9,7 +9,7 @@ it from the card's row geometry (``CustomLayoutOverlay.qml`` ``editGlyphRow``). 
 Widget Content (Edit), Reset Camera, expand / collapse at the far corner. A member is in the row while it is offered,
 and the row skips the rest (no gaps).
 
-The bars run the production ``DisplayScene.qml`` / ``VisualizerPresentation.qml`` / ``CustomLayoutOverlay.qml`` and
+The bars run the production ``DisplayScene.qml`` / ``VisualizerCardControls.qml`` / ``CustomLayoutOverlay.qml`` and
 ``QuickSceneController`` in the hidden ``QQuickRenderControl`` host (no window is shown). They assert structure only:
 the members visible at once share one bottom edge and one size, sit left to right in the expected order at one even
 spacing without overlap, inside the card, with the row's last member as far from the card's right edge as from its

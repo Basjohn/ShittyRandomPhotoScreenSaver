@@ -4,7 +4,7 @@ Operator, 8 Nov: the preset's name in Title Case fading in and out gently when i
 fading in and out very gently when the track changes; the artwork with the themed border, the text white with a
 customizable font; any corner, Always Show, Media Controls and a Card as options.
 
-These bars run the production ``DisplayScene.qml`` / ``VisualizerPresentation.qml`` and ``QuickSceneController`` in the
+These bars run the production ``DisplayScene.qml`` / ``VisualizerCardControls.qml`` and ``QuickSceneController`` in the
 native core's hidden host (``tools/expanded_visualizer_evidence.HiddenDisplayHost``; no window is shown):
 
 * dormant: nothing of the overlays exists (no item, no Media subscription) unless the display-wide card is drawn,

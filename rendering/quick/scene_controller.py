@@ -2087,7 +2087,9 @@ class QuickSceneController(QObject):
         controls = self._visualizer_controls
         if controls is not None:
             for name, value in values.items():
-                controls.setProperty(name, value)
+                # Under a wrong name Qt would keep a loose property that nothing reads, and say nothing.
+                if not controls.setProperty(name, value):
+                    raise RuntimeError(f"VisualizerCardControls.qml took no {name}")
 
     def _on_visualizer_jedi_mode(self, trigger: str) -> None:
         # A QML signal's handler: a plain method.
@@ -2952,6 +2954,7 @@ class QuickSceneController(QObject):
             scene_root.setProperty("visualizerShell", root)
         if root is None:
             self._visualizer_controls_item = None
+            self._refresh_edit_content_envelope()
             return
         controls = scene_root.property("visualizerControls") if alive else None
         if controls is None:
@@ -3001,8 +3004,12 @@ class QuickSceneController(QObject):
         if owner is not None and not owner.parked:
             self._visualizer_surface.set_backdrop(owner.item)
         self._sync_custom_layout_visualizer()
-        # An Edit bound before this card existed reads its envelope from the controls over it: the overlay re-reads it
-        # at this edge (1C.4).
+        self._refresh_edit_content_envelope()
+
+    def _refresh_edit_content_envelope(self) -> None:
+        """An open Edit reads the Visualizer's envelope from the controls over its card: where that comes or goes, it
+        reads it again (1C.4)."""
+
         overlay = self._custom_layout_overlay
         if overlay is not None and self._custom_layout_session is not None:
             overlay.refresh_content_envelope()

@@ -50,8 +50,9 @@ until a card met the display's edges.
 - `rendering/quick/qml/DisplayScene.qml`: while it is true, the Visualizer loader and its shadow underlay take the
   shift back (a counter `Translate`), so the card stays on the display's edges, and the shift is handed to the card's
   `heldPixelShiftX/Y`.
-- `rendering/quick/qml/VisualizerPresentation.qml`: the full-display overlays' loader translates by the held shift, so
-  Now Playing and the preset toast keep their burn-in movement (inside the safe area, at least 24 px from the edge).
+- `rendering/quick/qml/VisualizerCardControls.qml` (then `VisualizerPresentation.qml`): the full-display overlays'
+  loader translates by the held shift, so Now Playing and the preset toast keep their burn-in movement (inside the safe
+  area, at least 24 px from the edge).
 
 Since 2 January 2027 the card says it itself (`fillsItsPlace`, set by `VisualizerSurface.place` before the item takes
 the record), `visualizerCardIsTheDisplay` is a binding on it, and the loader is `visualizerPlace`. The full-display
