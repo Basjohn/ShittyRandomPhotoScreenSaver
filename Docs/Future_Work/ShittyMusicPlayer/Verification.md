@@ -277,7 +277,7 @@ installer, audible playback or product changes.
 | `test_music_online_lookup.py` | User opt-in, safe matching/confidence, MusicBrainz rate/UA, network cancellation and offline fallback | with online lookup |
 | `test_music_provider_arbitration.py` | Internal vs GSMTC, current selection independent of audio service, no self-loop, ext source/volume correctness | 5 |
 | `tools/music_smtc_windows_smoke.py` | SMTC publication by the music's process, which shows no window; media keys/metadata/timeline, exactly one handler, proper unsubscribe | 5 |
-| `test_dashboard_full_view.py` | ↗ and the way back under a song; displays, widgets, providers, pictures and transitions are gone, and [no more is done than in the SMP build](Hosts.md#like-an-smp-build); close and shrink both bring the Dashboard back | 10 |
+| `test_dashboard_full_view.py` | ↗, [the menu's row](Media.md#full-view-in-the-menu) over its two cards and over no other, and the way back under a song; displays, widgets, providers, pictures and transitions are gone, and [no more is done than in the SMP build](Hosts.md#like-an-smp-build); close and shrink both bring the Dashboard back | 10 |
 | `test_smp_full_mode_qml_native.py` | Source labels, control hitboxes/OSD priority, large/portrait/DPR geometry, no stale QML | 9 |
 | `test_smp_profile_defaults.py` | Explicit third-profile default/settings/data-root + test isolation, reset/import/export, no Normal/Dashboard corruption | 5 |
 | `test_smp_desktop_hosts.py` | [A normal window](Hosts.md#a-normal-window) in the SMP build, Small and Full, and for the Dashboard's full view; compact/full/immersive focus/snapping geometry model, separate panes, no screensaver engine; one native Visualizer host | 9, 10 |

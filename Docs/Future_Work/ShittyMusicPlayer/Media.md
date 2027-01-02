@@ -138,6 +138,18 @@ always a [toast](Hosts.md#84-smp-only-toasts). It works with external providers 
   - It is there only while the player is available (the gate is open, and its Library & Playlists feature is turned on
     in SETUP). Otherwise there is no gap, no greyed glyph and no cost, so today's card stays as it is.
   - The Visualizer's future **Pop Out** is a square with a diagonal arrow and something else.
+- [ ] <a id="full-view-in-the-menu"></a>**The same way in the right-click menu** (operator, 2 January 2027: "probably a
+      context menu item by default when right clicking the visualizer or the media card in the dashboard"). Over the
+      Media card or the Visualizer, its fullscreen display included, the menu has **Open Full Player**, right above that
+      card's own Settings. It asks for what ↗ asks for, through one call.
+  - It is one more row of the one table (`core/settings/context_menu_rows.py`, id `full_player`): on by default, and
+    turned off in Settings → Layout → Context Menu like every other. That table stores only what is off, so nobody has
+    to find it first.
+  - The card under the pointer is known already (`card_at`, for the card's own Settings). Today a row is over any card
+    or over none (`needs_card`); this one names its two cards. Like that one it is shown by the card alone, so no menu
+    is built again at the click.
+  - It is there on the same terms as ↗: without the player neither the menu nor the list in Settings has it, in the
+    Screensaver never. Not during an open Edit, which the switch would throw away.
 - [ ] **Swapping arrow in the SMP title bar (full-player mock R1):** the full-player window's title bar carries the
   same swapping-arrow family: a down-left diagonal arrow that enters the Mini / Normal Media presentation (the compact
   player of §8.2), the reverse of the expand arrows. It is drawn in the same vector glyph family as the Visualizer

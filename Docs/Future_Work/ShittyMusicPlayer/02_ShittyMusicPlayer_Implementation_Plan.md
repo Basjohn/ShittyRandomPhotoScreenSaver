@@ -68,7 +68,7 @@ our visualizers make us especially unique."
   January 2027; before that a full view inside one display was to stay beside it). The app remembers which it was in.
 - **The Library and Playlist widget is the door.** It has to be on for SMP to be available on the Dashboard. A double
   click on a song in it switches the small player, the Media card, to SMP and starts that song (operator, 2 January
-  2027). The displays stay; only ↗ leads to Full view.
+  2027). The displays stay; only ↗, or [the menu](Media.md#full-view-in-the-menu), leads to Full view.
 - **Expanded Media is an environment of its own: it is the layout of SMP's Full mode.** There is no other full media
   view.
 - **Now Playing is always a toast.** Outside SMP it is the toast on the full-display Visualizer. With SMP on it is a
