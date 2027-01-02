@@ -55,6 +55,12 @@ def test_the_same_beats_moved_half_a_beat_or_shuffled_give_no_figure(delay):
         assert "share" not in result and "No figure" in yard.describe(result)
 
 
+def test_on_fast_beats_half_a_beat_late_is_still_another_beats():
+    beats = np.arange(0.5, 29.5, 60.0 / 180.0)            # half a beat is 167 ms, inside the 200 ms of a slow song
+    assert yard.measure(T, planted(0.0, beats=beats), beats, 1.0)["figures"]
+    assert not yard.measure(T, planted(0.0, beats=beats), beats + 30.0 / 180.0, 1.0)["figures"]
+
+
 def test_a_movement_that_is_only_busy_does_not_score():
     results = [yard.measure(T, np.random.default_rng(seed).random(len(T)), BEATS, 1.0, seed=seed)
                for seed in range(12)]
@@ -77,7 +83,7 @@ def test_a_line_is_compared_with_its_earlier_self():
     assert "cannot be told apart" in yard.describe_comparison(same) and same["share"] == 0.0
     changed = yard.compare((T, planted(0.05)), (T, planted(0.12, every=2)), BEATS, 1.0)
     low, high = changed["share_interval"]
-    assert high < 0.0 and changed["delay_ms"] > 40
+    assert high < 0.0 and changed["share"] < -0.4 and changed["delay_ms"] > 40
     assert "a real difference" in yard.describe_comparison(changed)
     lost = yard.compare((T, planted(0.05)), (T, np.random.default_rng(1).random(len(T))), BEATS, 1.0)
     assert not lost["figures"] and "No figure" in yard.describe_comparison(lost)
