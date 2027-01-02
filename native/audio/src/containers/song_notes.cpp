@@ -14,7 +14,7 @@ constexpr size_t kMostTags = 16;
 
 // Every name under which a tag says something we want, in any case. The names of all kinds of tags stand together, but those of
 // chunks count in chunks only: elsewhere everybody may call a note NAME. A lower order is the better one, where a tag says the
-// same twice.
+// same twice. One that ends in a colon stands for every name that begins with it: somebody's own, as RATING:me@home.
 constexpr struct Known {
     std::string_view name;
     SongNotes::Field field;
@@ -53,7 +53,7 @@ constexpr struct Known {
     { "TMOO", SongNotes::Mood, 1 }, { "POPM", SongNotes::Rating, 2 }, { "POP", SongNotes::Rating, 2 }, { "UFID", SongNotes::RecordingId, 1 },
     { "UFI", SongNotes::RecordingId, 1 }, { "USLT", SongNotes::Lyrics, 1 }, { "ULT", SongNotes::Lyrics, 1 }, { "SYLT", SongNotes::Lyrics, 1 },
     { "SLT", SongNotes::Lyrics, 1 }, { "rate", SongNotes::Rating, 2 }, { "\xA9lyr", SongNotes::Lyrics, 1 },
-    { "MOOD", SongNotes::Mood, 2 }, { "FMPS_RATING", SongNotes::Rating, 1 }, { "RATING", SongNotes::Rating, 3 }, { "LYRICS", SongNotes::Lyrics, 2 },
+    { "MOOD", SongNotes::Mood, 2 }, { "FMPS_RATING", SongNotes::Rating, 1 }, { "RATING", SongNotes::Rating, 3 }, { "RATING:", SongNotes::Rating, 4 }, { "LYRICS", SongNotes::Lyrics, 2 },
     { "UNSYNCEDLYRICS", SongNotes::Lyrics, 2 }, { "UNSYNCED LYRICS", SongNotes::Lyrics, 2 }, { "SYNCEDLYRICS", SongNotes::Lyrics, 2 },
     { "MUSICBRAINZ_TRACKID", SongNotes::RecordingId, 2 }, { "MusicBrainz Track Id", SongNotes::RecordingId, 2 },
     { "MUSICBRAINZ_RELEASETRACKID", SongNotes::ReleaseTrackId, 1 }, { "MusicBrainz Release Track Id", SongNotes::ReleaseTrackId, 1 },
@@ -70,7 +70,10 @@ constexpr struct Known {
 
 const Known *known(std::string_view name, TagKind in)
 {
-    const auto isIt = [&](const Known &one) { return (!one.isChunk || in == TagKind::Chunks) && alike(one.name, name); };
+    const auto isIt = [&](const Known &one) {
+        const std::string_view wanted = one.name.back() == ':' ? name.substr(0, one.name.size()) : name;
+        return (!one.isChunk || in == TagKind::Chunks) && alike(one.name, wanted);
+    };
     const Known *const found = std::find_if(std::begin(kKnown), std::end(kKnown), isIt);
     return found == std::end(kKnown) ? nullptr : found;
 }
@@ -215,9 +218,14 @@ std::vector<std::string> numbersOf(const std::vector<std::string> &texts)
 }
 
 // How much somebody likes the song, from 1 to 100, in words. Empty: nobody says. ID3 has a name, a zero and a byte, of which
-// each star has a stretch, as Windows reads it; Picard alone gives each star the same share of it. FMPS counts from 0 to 1. All others write stars up to 5 or go up to 100.
+// each star has a stretch, as Windows reads it. Picard gives each star the same share of it, under its own name or its user's,
+// and MusicBee and MediaMonkey have bytes of their own for half stars. Elsewhere a number with a point and up to 1 is a share of
+// all there is, as FMPS and Picard write it; others write stars up to 5, perhaps with halves, or go up to 100.
 std::string ratingOf(std::string_view name, std::string_view text)
 {
+    static constexpr struct {
+        int byte, rating;
+    } kBytes[] = { { 13, 10 }, { 51, 20 }, { 54, 30 }, { 102, 40 }, { 118, 50 }, { 186, 70 }, { 242, 90 } };
     int rating = 0;
     if (alike(name, "POPM") || alike(name, "POP")) {
         const size_t zero = text.find('\0');
@@ -225,14 +233,17 @@ std::string ratingOf(std::string_view name, std::string_view text)
         if (text.substr(0, zero) == "users@musicbrainz.org")
             rating = (byte * 100 + 127) / 255;
         else
+            for (const auto &[is, means] : kBytes)
+                rating = is == byte ? means : rating;
+        if (rating == 0)
             rating = byte == 0 ? 0 : byte < 32 ? 20 : byte < 96 ? 40 : byte < 160 ? 60 : byte < 224 ? 80 : 100;
-    } else if (alike(name, "FMPS_RATING")) {
-        double share = 0.0;
-        if (std::from_chars(text.data(), text.data() + text.size(), share).ec == std::errc() && share > 0.0 && share <= 1.0)
-            rating = std::max(1, int(share * 100.0 + 0.5));
     } else {
-        rating = numberOf(text);
-        rating = rating > 100 ? 0 : rating <= 5 ? rating * 20 : rating;
+        const bool isFmps = alike(name, "FMPS_RATING");
+        double number = 0.0;
+        if (std::from_chars(text.data(), text.data() + text.size(), number).ec != std::errc() || !(number > 0.0 && number <= (isFmps ? 1.0 : 100.0)))
+            return {};
+        const bool isShare = isFmps || (number <= 1.0 && text.find('.') != std::string_view::npos);
+        rating = std::max(1, int((isShare ? number * 100.0 : number <= 5.0 ? number * 20.0 : number) + 0.5));
     }
     return rating > 0 ? std::to_string(rating) : std::string();
 }

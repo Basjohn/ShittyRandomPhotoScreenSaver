@@ -158,7 +158,7 @@ private:
 };
 
 struct Live : PlayerOf<DeviceOutput> {
-    explicit Live(const Server &server) : PlayerOf(std::make_unique<Nowhere>(server.name())) { }
+    explicit Live(const Server &server, const Program &program = {}) : PlayerOf(std::make_unique<Nowhere>(server.name(), program)) { }
 
     bool phase(Phase wanted, double seconds)
     {
@@ -301,7 +301,7 @@ TEST(a_real_server_is_given_every_number_of_the_song)
          + std::to_string(pace) + ", gaps counted " + std::to_string(player.state().output.gaps) + ", heard " + std::to_string(holes));
 }
 
-// What the server's own mixer shows of whoever plays: each stream's program, its name and its kind.
+// What the server's own mixer shows of whoever plays: each stream's program, its name and its kind, and its picture and identity where it says them.
 std::string players(const Server &server)
 {
     struct Asked {
@@ -329,7 +329,11 @@ std::string players(const Server &server)
             const char *const program = pa_proplist_gets(info->proplist, PA_PROP_APPLICATION_NAME);
             const char *const kind = pa_proplist_gets(info->proplist, PA_PROP_MEDIA_ROLE);
             static_cast<Asked *>(to)->told += std::string(program ? program : "nobody") + " plays " + info->name + " as "
-                + (kind ? kind : "no kind") + ".";
+                + (kind ? kind : "no kind");
+            for (const char *const property : { PA_PROP_APPLICATION_ICON_NAME, PA_PROP_APPLICATION_ID })
+                if (const char *const text = pa_proplist_gets(info->proplist, property))
+                    static_cast<Asked *>(to)->told += std::string(", ") + text;
+            static_cast<Asked *>(to)->told += ".";
         },
         &asked);
     pa_threaded_mainloop_unlock(asked.loop);
@@ -368,12 +372,16 @@ TEST(an_apps_sound_goes_to_a_real_server_at_its_volume_and_under_the_apps_name)
         sample *= 0.5f;
     checkSong(sounding(recorder.taken()), sounding(soft), 0, 2 * kSecond, 0, "the sound");
 
-    Live music(server);
-    music.track(makeWav(song), 1);
-    music.send(Kind::Play);
-    CHECK(music.phase(Phase::Playing, 5));
-    rest(0.3);
-    CHECK_SAME(players(server), std::string("ShittyMusicPlayer plays Music as music."));
+    for (const bool shows : { false, true }) {
+        Live music(server, shows ? Program { "M\xC3\xBCsik", true, "srpss-picture", "org.srpss.Player" } : Program {});
+        music.track(makeWav(song), 1);
+        music.send(Kind::Play);
+        CHECK(music.phase(Phase::Playing, 5));
+        rest(0.3);
+        CHECK_SAME(players(server), std::string(shows ? "M\xC3\xBCsik plays Music as music, srpss-picture, org.srpss.Player."
+                                                      : "ShittyMusicPlayer plays Music as music."));
+        CHECK_SAME(music.state().output.naming, std::string());
+    }
 }
 
 // What a Visualizer gets while the song is really played: how old the clock is that it computes from, and how soon it sees

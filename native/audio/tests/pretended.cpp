@@ -10,7 +10,7 @@ class PretendedStream final : public Stream {
 public:
     PretendedStream(std::shared_ptr<World> world, std::string id, const Setup &setup)
         : world_(std::move(world)), id_(std::move(id)), setup_(setup), period_(setup.format.rate / 100),
-          frame_(setup.format.channels * (setup.packed ? 3 : sampleBytes(setup.format.type)))
+          frame_(setup.format.channels * (setup.packed ? 3 : sampleBytes(setup.format.type))), named_(world_->units.at(id_).named)
     {
         queue_.reserve(size_t(holds()) * frame_); // the render thread may not take memory
         world_->stream_ = this;
@@ -21,6 +21,7 @@ public:
         world_->stream_ = nullptr;
     }
 
+    bool named() const override { return named_; }
     uint32_t block() const override { return setup_.alone ? period_ : 4 * period_; }
     uint32_t holds() const override { return setup_.alone ? 2 * period_ : 4 * period_; }
 
@@ -132,6 +133,7 @@ private:
     const Setup setup_;
     const uint32_t period_;
     const size_t frame_;
+    const bool named_;
     Bytes queue_;
     Random random_ { 77 };
     Answer over_ = Answer::Done;

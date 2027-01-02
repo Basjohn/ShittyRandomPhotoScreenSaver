@@ -2,6 +2,7 @@
 #include "../src/probe.h"
 #include "mp4.h"
 #include "numbers.h"
+#include "ogg.h"
 
 using namespace srpss_audio;
 using namespace test;
@@ -172,11 +173,9 @@ TEST(every_format_says_what_it_is_called_and_shows_its_cover)
 
 TEST(asking_for_a_cover_s_size_reads_nothing_of_the_cover)
 {
-    // Ogg has its notes in a packet that is read whole, as it always was.
     for (const FileKind &kind : fileKinds()) {
-        if (kind.name == "Opus" || kind.name == "Vorbis")
-            continue;
         const Case at(kind.name);
+        const size_t pages = kind.name == "Opus" || kind.name == "Vorbis" ? 4 * 65536 : 0; // Ogg's are read whole, for their checksums
         Notes notes { "TITLE=x", "COMMENT=" + std::string(20000, 'x') };
         const auto asked = [&](bool wants) {
             size_t count = 0;
@@ -188,8 +187,48 @@ TEST(asking_for_a_cover_s_size_reads_nothing_of_the_cover)
         notes.push_back(kCover + ("=" + png(500, 500, 900000)));
         const size_t with = asked(false);
         note(kind.name + ": " + std::to_string(without) + " bytes, with a cover " + std::to_string(with));
-        CHECK(with <= without + 6 * 32768); // looks at what stands beside it, and at its first bytes
+        CHECK(with <= without + pages + 6 * 32768); // looks at what stands beside it, and at its first bytes
         CHECK(asked(true) >= 900000);
+    }
+}
+
+TEST(a_long_cover_in_an_ogg_file_is_stepped_over_however_its_pages_are_made)
+{
+    const std::string front = png(500, 400, 900000);
+    for (const char *const name : { "Opus", "Vorbis" }) {
+        const Bytes plain = unpacked(kindOf(name).make(little(), {}));
+        const Bytes file = kindOf(name).make(little(), { "TITLE=x", kCover + ("=" + front), "GENRE=behind it", "REPLAYGAIN_TRACK_GAIN=-7.25 dB" });
+        const struct {
+            const char *what;
+            size_t pieces, room, odd; // of a page, behind the words, and of the ninth page
+            bool isShort;             // little of the file is read
+        } ways[] = {
+            { "as libogg makes them", 255, 0, 255, true }, { "as mutagen makes them", 16, 0, 16, true }, { "with room behind the words", 16, 20000, 16, true },
+            { "of one piece", 1, 0, 1, true }, { "one of them shorter", 255, 0, 100, false },
+        };
+        for (const auto &way : ways) {
+            const Case at(std::string(name) + ", " + way.what);
+            const Bytes made = repaged(file, [&way](size_t number) { return number == 9 ? way.odd : way.pieces; }, way.room);
+            const auto check = [&](const Bytes &what, bool wants) {
+                size_t count = 0;
+                CountedReader reader(what, count);
+                const Probed is = *probe(reader, wants, kNoStop);
+                CHECK(is.texts.title == "x" && shown(is.texts.genres) == "[behind it]" && !is.trouble.failed());
+                CHECK(is.loudness.track.source == Loudness::Source::ReplayGain);
+                CHECK(is.cover && is.cover->size == front.size() && is.cover->head.width == 500 && is.cover->head.height == 400);
+                CHECK(!wants || is.cover->bytes == Bytes(front.begin(), front.end()));
+                return count;
+            };
+            CHECK(check(made, false) < made.size() / 2 || !way.isShort);
+            check(made, true);
+            checkBytes(unpacked(made), plain, 1, "the sound");
+            if (!way.isShort)
+                continue;
+            // Nobody has looked at the middle of the cover, so nobody has seen that it is broken.
+            const Bytes broken = destroyed(made, made.size() / 2, made.size() / 2 + 50);
+            check(broken, false);
+            checkBytes(unpacked(broken), plain, 1, "the sound behind a broken cover");
+        }
     }
 }
 
@@ -419,7 +458,8 @@ TEST(a_rating_is_told_on_one_scale_whoever_wrote_it)
     } rows[] = {
         { 0, -1 }, { 1, 20 }, { 31, 20 }, { 32, 40 }, { 95, 40 }, { 96, 60 }, { 159, 60 }, { 160, 80 }, { 223, 80 }, { 224, 100 }, { 255, 100 },
         { 64, 40 }, { 128, 60 }, { 196, 80 }, { 252, 100 },                        // whole stars, as most players write them
-        { 13, 20 }, { 54, 40 }, { 118, 60 }, { 186, 80 }, { 242, 100 },            // and a half to four and a half of MusicBee's and MediaMonkey's
+        { 13, 10 }, { 54, 30 }, { 118, 50 }, { 186, 70 }, { 242, 90 },             // and a half to four and a half of MusicBee's and MediaMonkey's
+        { 51, 20 }, { 102, 40 }, { 153, 60 }, { 204, 80 },                         // Picard's, under its user's own name
     };
     for (const auto &row : rows) {
         const Case at("the byte " + std::to_string(row.byte));
@@ -430,6 +470,10 @@ TEST(a_rating_is_told_on_one_scale_whoever_wrote_it)
         const std::string said = std::string("users@musicbrainz.org") + '\0' + char(51 * star) + std::string(4, '\0');
         CHECK_SAME(probed(wavWith(id3Tag(3, { { "POPM", Writer().text(said).data } }))).texts.rating, star ? 20 * star : -1);
     }
+    for (const int tenth : { 1, 5, 9 }) { // whoever has Picard give more than five of them has other shares
+        const std::string said = std::string("users@musicbrainz.org") + '\0' + char((255 * tenth + 5) / 10) + std::string(4, '\0');
+        CHECK_SAME(probed(wavWith(id3Tag(3, { { "POPM", Writer().text(said).data } }))).texts.rating, 10 * tenth);
+    }
     CHECK_SAME(probed(wavWith(id3Tag(3, { { "POPM", Writer().text("who@where").data } }))).texts.rating, -1); // it ends before it says anything
     const struct {
         Notes notes;
@@ -438,11 +482,29 @@ TEST(a_rating_is_told_on_one_scale_whoever_wrote_it)
         { { "RATING=1" }, 20 }, { { "RATING=5" }, 100 }, { { "RATING=6" }, 6 }, { { "RATING=90" }, 90 }, { { "RATING=100" }, 100 },
         { { "RATING=0" }, -1 }, { { "RATING=101" }, -1 }, { { "RATING=good" }, -1 },
         { { "FMPS_RATING=0.9" }, 90 }, { { "FMPS_RATING=1" }, 100 }, { { "FMPS_RATING=0.0" }, -1 }, { { "FMPS_RATING=1.5" }, -1 },
+        { { "RATING=0.8" }, 80 }, { { "RATING=1.0" }, 100 }, { { "RATING=0.0" }, -1 }, { { "RATING=4.5" }, 90 }, { { "RATING=3.0" }, 60 },
+        { { "RATING:me@home=0.6" }, 60 }, { { "rating:\xC3\xBC@\xE6\x9D\xB1=1.0" }, 100 }, { { "RATINGS=3" }, -1 }, { { "RATING=nan" }, -1 },
+        { { "RATING:me@home=0.2", "RATING=0.6" }, 60 }, { { "RATING=0.6", "RATING:me@home=0.2" }, 60 },
         { { "RATING=4", "FMPS_RATING=0.7" }, 70 }, { { "FMPS_RATING=0.7", "RATING=4" }, 70 }, // the finer one
     };
     for (const auto &row : words) {
         const Case at(shown(row.notes));
         CHECK_SAME(probed(kindOf("FLAC").make(little(), row.notes)).texts.rating, row.rating);
+    }
+}
+
+TEST(half_stars_are_the_same_from_every_kind_of_tag)
+{
+    const int bytes[] = { 13, 1, 54, 64, 118, 128, 186, 196, 242, 255 };
+    for (int half = 1; half <= 10; ++half) {
+        const Case at(std::to_string(half) + " halves");
+        const std::string stars = std::to_string(half / 2) + (half % 2 ? ".5" : ".0"), share = half == 10 ? "1.0" : "0." + std::to_string(half);
+        CHECK_SAME(probed(wavWith(id3Tag(3, { rated("POPM", bytes[half - 1]) }))).texts.rating, half * 10);
+        for (const char *const name : { "FLAC", "Opus", "Vorbis" }) {
+            CHECK_SAME(probed(kindOf(name).make(little(), { "RATING:me@home=" + share })).texts.rating, half * 10);
+            if (half > 2) // up to there it reads as a share of all
+                CHECK_SAME(probed(kindOf(name).make(little(), { "RATING=" + stars })).texts.rating, half * 10);
+        }
     }
 }
 

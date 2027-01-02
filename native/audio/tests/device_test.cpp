@@ -6,6 +6,7 @@
 
 #include "../src/device/choose.h"
 #include "../src/device/device_clock.h"
+#include "../src/device/naming.h"
 #include "pretended.h"
 #include "ring_view.h"
 
@@ -2116,6 +2117,44 @@ TEST(a_device_alone_needs_an_engine_that_was_made_with_that_leave)
             CHECK(state.phase == Phase::Paused && player.unit("a").opened == 0 && state.results.back().reason.text == noLeave().text);
         player.clean();
     }
+}
+
+TEST(a_system_is_told_who_plays_and_one_refusal_keeps_nothing_else_from_it)
+{
+    struct Plate final : Nameplate {
+        std::string told, refused;
+        bool take(const std::string &what, const std::string &text)
+        {
+            told += what + "=" + text + ";";
+            return what != refused;
+        }
+        bool name(const std::string &text) override { return take("name", text); }
+        bool icon(const std::string &text) override { return take("icon", text); }
+        bool group(const std::string &text) override { return take("group", text); }
+    };
+    const Program program { "M\xC3\xBCsik", true, "C:/\xE9\x9F\xB3/app.exe,0", "{one}" };
+    for (const char *const refused : { "", "name", "icon", "group" }) {
+        const Case at(*refused ? std::string("without the ") + refused : std::string("all of it"));
+        Plate plate;
+        plate.refused = refused;
+        CHECK_SAME(introduce(plate, program), !*refused);
+        CHECK_SAME(plate.told, "name=" + program.name + ";icon=" + program.icon + ";group={one};");
+    }
+    Plate plate;
+    CHECK(introduce(plate, { "", true }) && plate.told.empty());
+
+    // And the state has a word for it, for the stream that there is now. It plays all the same.
+    DevicePlayer player(computer());
+    player.unit("a").named = false;
+    player.track(makeWav(makeLoud(48000, 2, 16, 4 * kSecond)), 1);
+    CHECK(player.state().output.naming.empty());
+    player.send(Kind::Play);
+    player.run(50);
+    CHECK(player.state().phase == Phase::Playing && !player.state().output.naming.empty() && !player.state().output.trouble.failed());
+    player.world->prefer("b");
+    player.run(50);
+    CHECK(player.state().output.device == "b" && player.state().output.naming.empty());
+    player.clean();
 }
 
 TEST(memory_is_one_device_and_takes_the_table)

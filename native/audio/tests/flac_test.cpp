@@ -173,8 +173,8 @@ std::vector<Mark> frameMarks(const Bytes &file)
     return marks;
 }
 
-// The same frames in Ogg, each on a page of its own, or behind the first two so many together.
-Bytes inOgg(const Bytes &plain, size_t together = 1)
+// The same frames in Ogg, each on a page of its own, or behind the first two so many together. `cover`: in front of the words.
+Bytes inOgg(const Bytes &plain, size_t together = 1, const std::string &cover = {})
 {
     Writer head;
     head.le(0x7F, 1).text("FLAC").le(1, 1).le(0, 1).be(1, 2).text("fLaC").be(0x00000022, 4);
@@ -182,6 +182,11 @@ Bytes inOgg(const Bytes &plain, size_t together = 1)
     OggWriter ogg(3);
     ogg.packet(head.data);
     Bytes file = ogg.pages(true);
+    if (!cover.empty()) {
+        const Bytes block = pictureBlock(cover);
+        ogg.packet(Writer().be(6, 1).be(block.size(), 3).bytes(block).data);
+        append(file, ogg.pages(true));
+    }
     ogg.packet({ 0x84, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0 }); // empty comments, the last block
     append(file, ogg.pages(true));
     const std::vector<Piece> pieces = framesOf(plain);
@@ -771,6 +776,17 @@ TEST(flac_inside_ogg)
         proveDamage(file, sound.stored(), 0, mostLost(marks), {}, 30);
         proveGaps(file, sound.stored(), marks, { .goneFirst = false });
     }
+}
+
+TEST(flac_inside_ogg_a_long_cover_is_stepped_over)
+{
+    const Sound sound = makeSound(44100, 2, 16, 20000);
+    const Bytes file = inOgg(encode(sound), 1, std::string(1500000, 'y'));
+    size_t count = 0;
+    Reason reason;
+    const auto track = Track::open(std::make_unique<CountedReader>(file, count), reason);
+    CHECK(track != nullptr && count < file.size() / 2);
+    checkBytes(readOn(*track), sound.stored(), 4, "the sound");
 }
 
 TEST(flac_inside_ogg_a_jump_goes_by_the_sound_that_was_heard_and_not_by_what_a_page_says_of_it)

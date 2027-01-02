@@ -704,28 +704,34 @@ thread that calls it, without Python's lock, an engine or a device, and `stop()`
   lyrics, and MusicBrainz' numbers for the recording, its place on the release, the release, all its editions and the
   artists. The words of the lyrics are not handed on.
 - **A rating is one scale from 1 to 100,** 20 for a star. ID3 has one byte, and every star a stretch of it, as Windows
-  reads it: 1, 32, 96, 160 and 224 begin one. So the half stars of MusicBee and MediaMonkey (13, 54, 118, 186, 242)
-  count as the next whole one. `FMPS_RATING` is finer and comes before `RATING`, where up to 5 is stars and the rest is
-  taken as it is. Picard gives each star the same share, 51, and is known by the address it writes beside it.
+  reads it: 1, 32, 96, 160 and 224 begin one. The bytes of MusicBee's and MediaMonkey's half stars (13, 54, 118, 186,
+  242) and of Picard's whole ones (51, 102, 153, 204, 255) are known as such, whoever's address stands beside them.
+  Elsewhere a number with a point and up to 1 is a share of all there is, as Picard writes it; up to 5 is stars, halves
+  too, and the rest is taken as it is. `FMPS_RATING` is the finest and comes first, then `RATING`, then one that carries
+  a name, as `RATING:me@home`.
 - **Several tags fill each other up,** note by note: first the format's own, then ID3, then an APE tag, then the chunks
   of a WAV or AIFF, and last the old ID3 of 30 letters.
 - **Letters.** A tag that names its coding is believed; one that calls itself UTF-8 and is not gets a mark for every
   fault. Where the tag names none, or Latin-1, good UTF-8 is taken as such and all else as Windows' Western letters.
 - **The cover** is the front one, else the best there is: JPEG, PNG, GIF, WebP or BMP by its own first bytes, up to 32
   MB. Its size in pixels comes from its head, and its bytes are read only if they are asked for. In Ogg it lies among
-  the notes, in a packet that is always read whole.
+  the notes, in one long packet. Its pages are all of one size, as every program makes them, so the place of each is
+  computed and a page is read only when somebody looks at what is on it. It is believed with its checksum and its number
+  in the row. Where the pages are not alike the packet is read whole.
 - **It has limits:** 64 KB for a text, 100 texts of a kind, a megabyte in all.
 - **Damage:** what is whole in a damaged tag is told. A page of Ogg has a checksum: one wrong byte in it, and all its
-  notes are gone.
+  notes are gone. Inside a cover that is stepped over nobody notices it, and the notes are told.
 - **It reads little** `[~]`: a file's beginning and its end, mostly two to four pieces of 64 KB, and `read` says how
   much it was. 200 made-up files of every format have a ceiling together (`tests/test_smp_probe.py`); the core before
   (ABI 20) took twice as much.
 - **A file that stores its length nowhere gets an estimated one** `[~]`, and `estimated` says so: a bare AAC stream, an
-  MP3 without its encoder's notes. It goes by how long the frames in the first 64 KB are. At a constant rate that is
-  right to a frame or two; a song that begins softly looks longer than it is. One of less than 64 KB, or with something
-  else among its first frames, is read through. An MP3 that has one channel for longer than that and two later is called
-  one of one channel. **What is played or [measured](#measuring-a-song) is never estimated.** A FLAC without its length
-  says none.
+  MP3 without its encoder's notes. Notes that only the file's end does not agree with still know how long a frame is on
+  the average. Else the frames in the first 64 KB tell it, and 32 KB from the middle. Is the rate constant there and
+  here, that is right to a frame or two. If not, four more places are looked at: in a model of songs of 260 seconds that
+  begin softly and change their rate the estimate is off by a tenth in half of them and by a third at worst, where the
+  beginning alone said up to six times the length. One of less than 64 KB, or with something else among its first
+  frames, is read through. An MP3 that has one channel for longer than that and two later is called one of one channel.
+  **What is played or [measured](#measuring-a-song) is never estimated.** A FLAC without its length says none.
 - **The sound seen from outside** `[~]`: `codec`, `format`, `frames` and `packed`, the bytes the sound takes. No other
   tag changes any of them, not even an estimate, so a library knows a song again by them.
 - **`read_by`** is the way a file was looked at, as `measured_by` is for measuring: when it rises, a file has more to
@@ -1266,7 +1272,7 @@ sends the whole table with `devices`, and it takes the place of the one before.
 - **`alone` takes a leave** that the engine is made with (`Engine(alone=True)`). The music's process alone gives it
   (`tests/test_smp_no_sound_here.py`).
 - **Who plays:** name, icon and group are given when the engine is made and told to the system for every stream. What
-  the system refuses is a word in the state (`naming`) and no fault.
+  the system refuses is a word in the state (`naming`) and no fault, and keeps nothing else from it (`device/naming.h`).
 - **The memory output is one device,** called `memory`, and takes the table. So the host's side can be proven without a
   real one.
 

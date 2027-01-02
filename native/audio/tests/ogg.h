@@ -2,7 +2,10 @@
 
 #include <ogg/ogg.h>
 
+#include <algorithm>
 #include <cstring>
+#include <functional>
+#include <numeric>
 
 #include "support.h"
 
@@ -137,6 +140,59 @@ inline Bytes withoutPages(const Bytes &file, size_t from, size_t to)
         const auto number = uint32_t(srpss_audio::le32(page.data() + 18) - (to - from));
         for (int k = 0; k < 4; ++k)
             page[size_t(18 + k)] = uint8_t(number >> (8 * k));
+        append(out, page);
+    }
+    mendPages(out);
+    return out;
+}
+
+// The same packets, those between the first page and the sound on other pages: `pieces` says of each page's number how many it has.
+// Behind the words stand `room` zeros, which some programs leave for longer ones.
+inline Bytes repaged(const Bytes &file, const std::function<size_t(size_t)> &pieces, size_t room = 0)
+{
+    const std::vector<size_t> pages = pagesOf(file);
+    size_t sound = 1;
+    while (granuleOf(file, pages[sound]) <= 0)
+        ++sound;
+    std::vector<Bytes> packets(1);
+    for (size_t i = 1; i < sound; ++i) {
+        const size_t count = file[pages[i] + 26];
+        const uint8_t *const lacing = file.data() + pages[i] + 27;
+        const uint8_t *body = lacing + count;
+        for (size_t k = 0; k < count; ++k) {
+            packets.back().insert(packets.back().end(), body, body + lacing[k]);
+            body += lacing[k];
+            if (lacing[k] < 255)
+                packets.emplace_back();
+        }
+    }
+    CHECK(packets.back().empty()); // the sound begins on a page of its own
+    packets.pop_back();
+    packets.front().insert(packets.front().end(), room, uint8_t(0));
+    Bytes lengths, all;
+    for (const Bytes &packet : packets) {
+        lengths.insert(lengths.end(), packet.size() / 255, uint8_t(255));
+        lengths.push_back(uint8_t(packet.size() % 255));
+        append(all, packet);
+    }
+    Bytes out(file.begin(), file.begin() + ptrdiff_t(pages[1]));
+    const Bytes serial(file.begin() + 14, file.begin() + 18);
+    uint64_t number = 1;
+    for (size_t at = 0, from = 0; at < lengths.size(); ++number) {
+        const size_t n = std::min(pieces(size_t(number)), lengths.size() - at);
+        const Bytes lacing(lengths.begin() + ptrdiff_t(at), lengths.begin() + ptrdiff_t(at + n));
+        const size_t size = std::accumulate(lacing.begin(), lacing.end(), size_t(0));
+        const bool ends = std::any_of(lacing.begin(), lacing.end(), [](uint8_t one) { return one < 255; });
+        Writer page;
+        page.text("OggS").le(0, 1).le(at > 0 && lengths[at - 1] == 255 ? 1 : 0, 1).le(ends ? 0 : UINT64_MAX, 8).bytes(serial);
+        page.le(number, 4).le(0, 4).le(n, 1).bytes(lacing).bytes(Bytes(all.begin() + ptrdiff_t(from), all.begin() + ptrdiff_t(from + size)));
+        append(out, page.data);
+        at += n, from += size;
+    }
+    for (size_t i = sound; i + 1 < pages.size(); ++i, ++number) {
+        Bytes page(file.begin() + ptrdiff_t(pages[i]), file.begin() + ptrdiff_t(pages[i + 1]));
+        for (size_t k = 0; k < 4; ++k)
+            page[18 + k] = uint8_t(number >> (8 * k));
         append(out, page);
     }
     mendPages(out);

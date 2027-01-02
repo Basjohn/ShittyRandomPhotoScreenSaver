@@ -182,8 +182,9 @@ def test_a_look_at_200_files_of_every_format_reads_little_of_them(tmp_path, requ
         assert (found["cover"] or {}).get("size", 0) == len(cover), case
         assert found["estimated"] is not is_told, case
         assert found["frames"] == frames if is_told else abs(found["frames"] - frames) < 0.02 * frames, case
-        in_letters = len(cover) * 4 // 3 if codec in ("opus", "vorbis") else 0    # Ogg's words are one packet, and the cover is a word
-        assert 0 < found["read"] <= min(len(data), 10 * UNIT + in_letters), case
+        # A guess looks at five more places. Ogg's pages are read whole, for their checksums.
+        units = 15 if not is_told else 13 if codec in ("opus", "vorbis") else 10
+        assert 0 < found["read"] <= min(len(data), units * UNIT), case
         read, whole = read + found["read"], whole + len(data)
     assert read <= 200 * 5 * UNIT < whole / 3, read
     if sys.platform == "win32":                                         # elsewhere it counts what came from the disk itself

@@ -39,12 +39,11 @@ TEST(opening_a_song_reads_nothing_of_its_cover)
         const Played plain = played(kind.make(sound, {}), kind.name), told = played(kind.make(sound, notes), kind.name + " with notes");
         checkBytes(told.sound, plain.sound, 1, "with and without notes");
         const Played longer = played(kind.make(sound, { "COMMENT=" + std::string(900000, 'x') }), kind.name + " with a long note");
-        if (kind.name == "Opus" || kind.name == "Vorbis")
-            continue; // Ogg has its notes and its cover in a packet that is read whole
-        CHECK(longer.opened <= plain.opened + 5 * 32768); // looks at what stands beside it
+        const size_t pages = kind.name == "Opus" || kind.name == "Vorbis" ? 4 * 65536 : 0; // Ogg's are read whole, for their checksums
+        CHECK(longer.opened <= plain.opened + pages + 5 * 32768); // looks at what stands beside it
         notes.push_back(kCover + ("=" + std::string(900000, 'y')));
         const Played shown = played(kind.make(sound, notes), kind.name + " with a cover");
         checkBytes(shown.sound, plain.sound, 1, "with and without a cover");
-        CHECK(shown.opened <= told.opened + 5 * 32768);
+        CHECK(shown.opened <= told.opened + pages + 5 * 32768);
     }
 }

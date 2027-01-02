@@ -18,7 +18,8 @@ constexpr uint64_t kSearch = 64 * 1024;  // bytes that may stand before the firs
 constexpr int kChain = 4;                // frames in a row that make a file one of these
 constexpr int kShortChain = 2;           // and where one is expected: right behind a tag or behind damage
 constexpr int64_t kDecoderDelay = 529;   // samples every layer III decoder is late
-constexpr uint64_t kSample = 64 * 1024;  // bytes of sound from which the length of all of it is guessed
+constexpr uint64_t kSample = 64 * 1024;  // bytes of sound at the beginning from which the length of all of it is guessed
+constexpr uint64_t kPiece = 32 * 1024;   // and at each further place, if that is not enough
 constexpr size_t kWitnesses = 8;         // frames on either side that are asked whether a wrong checksum is damage
 
 class FrameFile final : public Container {
@@ -36,7 +37,7 @@ public:
         const Notes notes = readNotes();
         // Without notes to believe, every frame is counted once, or the number is guessed where that will do.
         int64_t frames = notes.frames;
-        if (const int64_t guessed = isTrue(notes) ? 0 : contents.mayGuess ? guess() : 0) {
+        if (const int64_t guessed = isTrue(notes) ? 0 : contents.mayGuess ? guess(notes) : 0) {
             frames = guessed;
             contents.guessed = true;
             if (!shape_.aac && doubles_ > 1)
@@ -349,13 +350,16 @@ private:
             loudness.track.notePeak(double(be32(lame + 11)) / 8388608.0);
     }
 
-    // Notes are believed when they know the file's exact length and it can hold just that many frames: some programs count
-    // packets of several frames as one.
-    bool isTrue(const Notes &notes)
+    // Notes are believed when they know the file's exact length and it can hold what they say.
+    bool isTrue(const Notes &notes) { return notes.bytes == end_ - first_ && isPossible(notes); }
+
+    // Whether the file of which the notes speak can hold just that many frames: some programs count packets of several frames
+    // as one.
+    bool isPossible(const Notes &notes)
     {
-        if (!notes.frames || notes.bytes != end_ - first_)
+        if (!notes.frames || notes.bytes <= next_ - first_)
             return false;
-        const uint64_t bytes = end_ - next_, count = uint64_t(notes.frames);
+        const uint64_t bytes = notes.bytes - (next_ - first_), count = uint64_t(notes.frames);
         uint64_t fewest = least(), most = std::max<uint64_t>(uint64_t(shape_.samples) * 40000 / shape_.rate, freeBytes_) + 1;
         MpegFrame frame;
         if (notes.constant && headAt(next_, frame))
@@ -363,19 +367,61 @@ private:
         return count * fewest <= bytes && bytes <= count * most;
     }
 
-    // How many frames there are, by how long the first ones are on the average. At a constant rate that is right to a frame or
-    // two; else a song that begins softly looks longer than it is. It is counted from the first frame on, so another tag in
-    // front of the same sound leads to the same number. 0: so small a file, and one in which the chain breaks so early, is
-    // better read through.
-    int64_t guess()
+    // How many frames there are. Notes that only the end of the file does not agree with still know how long a frame is on the
+    // average. Else the first 64 KB tell it, and the middle: if all frames are as long as each other there and here, the rate is
+    // constant, and that is right to a frame or two. If not, a song that begins softly would look many times as long as it is, so
+    // four more places are looked at. All of them are counted from the first frame on: another tag in front of the same sound
+    // leads to the same number. 0: so small a file, and one in which the chain breaks so early, is better read through.
+    int64_t guess(const Notes &notes)
     {
         const uint64_t from = next_;
         if (end_ - std::min(from, end_) <= kSample)
             return 0;
+        if (isPossible(notes))
+            return std::llround(double(notes.frames) * double(end_ - from) / double(notes.bytes - (from - first_)));
         while (next_ < from + kSample)
             if (!extend())
                 return 0;
-        return holes_.empty() && bytes_ > 0 ? std::llround(double(end_ - from) * double(count_) / double(bytes_)) : 0;
+        if (!holes_.empty() || bytes_ == 0)
+            return 0;
+        const uint64_t rest = end_ - next_;
+        double sum = 0.0; // of the frames for each byte
+        int places = 0;
+        for (const uint64_t tenth : { 5u, 1u, 3u, 7u, 9u }) {
+            const double there = densityAt(std::max(next_ + rest / 10 * tenth, next_ + kPiece / 2) - kPiece / 2);
+            sum += there;
+            places += there > 0.0;
+            if (tenth == 5 && there > 0.0 && longest_ - shortest_ <= 1)
+                break;
+        }
+        if (places == 0 || longest_ - shortest_ <= 1)
+            return std::llround(double(end_ - from) * double(count_) / double(bytes_));
+        return std::llround(double(count_) + double(rest) * sum / places);
+    }
+
+    // How many frames there are for each byte behind `at`, by those that lie in one piece. Their lengths count among the known
+    // ones. 0: no four of them stand there in a row.
+    double densityAt(uint64_t at)
+    {
+        std::vector<uint8_t> piece(size_t(std::min(kPiece, end_ - std::min(at, end_))));
+        piece.resize(reader_.read(at, piece.data(), piece.size()));
+        for (size_t begin = 0; begin + kMpegHeadBytes <= piece.size(); ++begin) {
+            size_t place = begin;
+            uint32_t count = 0, shortest = shortest_, longest = longest_;
+            for (MpegFrame frame; place + kMpegHeadBytes <= piece.size(); ++count) {
+                const uint8_t *const head = piece.data() + place;
+                if (!readMpegFrame(head, frame) || !sameMpegStream(head, like_))
+                    break;
+                const uint32_t bytes = frame.free ? freeBytes_ + frame.padding : frame.bytes;
+                shortest = std::min(shortest, bytes), longest = std::max(longest, bytes);
+                place += bytes;
+            }
+            if (count < uint32_t(kChain))
+                continue;
+            shortest_ = shortest, longest_ = longest;
+            return double(count) / double(place - begin);
+        }
+        return 0.0;
     }
 
     // Whether there is a frame of this number, found or lost. The first hole in a file that has not been read through is the

@@ -354,21 +354,34 @@ private:
                 return damaged("The description of the sound is damaged.");
             contents.format = flacFormat(flac);
             // Its other blocks each fill a packet; the last one says that it is the last.
-            for (bool last = (packet[13] & 0x80) != 0; !last; last = (packet[0] & 0x80) != 0) {
-                if (!more())
+            for (bool last = (packet[13] & 0x80) != 0; !last;) {
+                const bool isLong = findLong(contents.codec);
+                if (!isLong && !more())
                     return broken;
-                if ((packet[0] & 0x7F) == 4)
-                    readTags(packet, 4, contents, also);
-                else if ((packet[0] & 0x7F) == 6)
-                    readPictureBlock(lookInto(packet, reader_), 4, packet.size(), { also });
+                const Look look = isLong ? lookAcross() : lookInto(packet, reader_);
+                const uint64_t size = isLong ? long_.size : packet.size();
+                const uint8_t *const head = look(0, 1);
+                if (!head)
+                    return broken;
+                const int kind = *head & 0x7F;
+                last = (*head & 0x80) != 0;
+                if (kind == 4)
+                    readTags(look, 4, size, contents, also);
+                else if (kind == 6)
+                    readPictureBlock(look, 4, size, { also });
+                if (isLong && !passLong())
+                    return broken;
             }
         } else {
             // Opus: the comments. Vorbis: the comments, then the tables everything is packed with. The comments may be long,
             // with pictures in them, and nobody needs them here: damage in them is passed over.
-            const bool whole = assemble(packet, reason) == Step::Packet;
-            if (whole)
-                readTags(packet, contents.codec == CodecId::Opus ? 8 : 7, contents, also); // behind the packet's name
-            else if (!passDamage())
+            const uint64_t from = contents.codec == CodecId::Opus ? 8 : 7; // behind the packet's name
+            const bool isLong = findLong(contents.codec), whole = isLong || assemble(packet, reason) == Step::Packet;
+            if (isLong)
+                readTags(lookAcross(), from, long_.size, contents, also);
+            else if (whole)
+                readTags(lookInto(packet, reader_), from, packet.size(), contents, also);
+            if (isLong ? !passLong() : !whole && !passDamage())
                 return broken;
             if (contents.codec == CodecId::Vorbis) {
                 if (!more())
@@ -386,11 +399,139 @@ private:
         return {};
     }
 
-    void readTags(const std::vector<uint8_t> &packet, size_t from, Contents &contents, TagListener *also)
+    static void readTags(const Look &look, uint64_t from, uint64_t size, Contents &contents, TagListener *also)
     {
         LoudnessNotes notes;
-        readComments(lookInto(packet, reader_), from, packet.size(), { &notes, also });
+        readComments(look, from, size, { &notes, also });
         contents.loudness = notes.found();
+    }
+
+    // A packet with a picture in it may have 20 MB, and is not read for a look at the words beside it. Every program gives all
+    // pages that lie in the middle of a packet one size, so where each of them stands can be computed, and a page is read only
+    // when somebody looks at what is on it. It is believed with its checksum, our stream's number and the right place in the row.
+    struct LongPacket {
+        uint64_t size = 0;     // of the whole packet
+        uint64_t second = 0;   // where its second page lies
+        uint64_t step = 0;     // from there from page to page
+        uint64_t first = 0, body = 0; // its bytes on its first page, and on each further one
+        uint32_t sequence = 0; // the second page's
+        uint64_t last = 0;     // the page on which it ends. The second one is 0, as for `here`
+        Page page;             // the one read last, and which one it is
+        uint64_t here = 0;
+        std::vector<uint8_t> across; // what lies on more than one
+    };
+
+    // How many pieces of a page belong to the packet that goes on from the page before. All of them: it goes on behind it, too.
+    static size_t goesOn(const Page &page)
+    {
+        size_t pieces = 0;
+        while (pieces < page.segments() && page.lacing()[pieces] == 255)
+            ++pieces;
+        return pieces;
+    }
+
+    bool turnTo(uint64_t number)
+    {
+        if (long_.page.size() > 0 && long_.here == number)
+            return true;
+        const uint64_t at = long_.second + number * long_.step;
+        if (at < end_ && readPage(at, long_.page) && long_.page.serial == serial_ && (long_.page.flags & kContinued)
+            && long_.page.sequence == long_.sequence + uint32_t(number)) {
+            long_.here = number;
+            return true;
+        }
+        long_.page = {};
+        return false;
+    }
+
+    // n bytes of it, as a Look.
+    const uint8_t *across(uint64_t where, size_t n)
+    {
+        if (reader_.failed() || where > long_.size || n > long_.size - where)
+            return nullptr;
+        for (size_t done = 0;;) {
+            const uint64_t place = where + done, behind = place - std::min(place, long_.first); // behind its first page
+            const uint8_t *from = page_.bytes.data() + offset_ + size_t(std::min(place, long_.first));
+            uint64_t there = long_.first - std::min(place, long_.first);
+            if (there == 0) {
+                if (!turnTo(behind / long_.body))
+                    return nullptr;
+                const uint64_t inside = behind % long_.body, all = long_.page.size() - long_.page.bodyAt;
+                there = all - std::min(inside, all);
+                from = long_.page.body() + size_t(all - there);
+            }
+            if (done == 0 && there >= n)
+                return from;
+            if (there == 0)
+                return nullptr;
+            if (done == 0)
+                long_.across.resize(n);
+            const auto some = size_t(std::min<uint64_t>(there, n - done));
+            std::copy_n(from, some, long_.across.begin() + ptrdiff_t(done));
+            if ((done += some) == n)
+                return long_.across.data();
+        }
+    }
+    Look lookAcross()
+    {
+        return [this](uint64_t where, size_t n) { return across(where, n); };
+    }
+
+    // Whether the packet that comes next goes on behind its second page, and its pages are as they should be: then long_ knows it.
+    // Else it is put together as every other one, and nothing of it has been passed.
+    bool findLong(CodecId codec)
+    {
+        long_ = {};
+        if (segment_ == page_.segments() && turnPage() != Turn::Turned)
+            return false;
+        Page page;
+        if (segment_ < whole_ || segment_ == page_.segments() || !readPage(at_, page) || page.serial != serial_
+            || page.sequence != page_.sequence + 1 || !(page.flags & kContinued) || goesOn(page) < page.segments() || page.segments() == 0)
+            return false;
+        long_.size = end_; // it is no longer than the file
+        long_.second = at_;
+        long_.step = page.size();
+        long_.first = page_.size() - offset_;
+        long_.body = page.size() - page.bodyAt;
+        long_.sequence = page.sequence;
+        long_.page = std::move(page);
+        // Its words say how long it is; behind them it may have room.
+        uint64_t ends = 0;
+        if (codec != CodecId::Flac)
+            ends = endOfComments(lookAcross(), codec == CodecId::Opus ? 8 : 7, end_);
+        else if (const uint8_t *const head = across(0, 4))
+            ends = 4 + uint64_t(be24(head + 1));
+        if (ends <= long_.first)
+            return false;
+        for (long_.last = (ends - 1 - long_.first) / long_.body; turnTo(long_.last); ++long_.last) {
+            const size_t pieces = goesOn(long_.page);
+            if (pieces < long_.page.segments()) {
+                long_.size = long_.first + long_.last * long_.body + pieces * 255 + long_.page.lacing()[pieces];
+                return long_.size >= ends;
+            }
+            if (long_.page.size() != long_.step)
+                return false;
+        }
+        return false;
+    }
+
+    // Goes on behind it.
+    bool passLong()
+    {
+        start(long_.second + long_.last * long_.step, 0);
+        long_ = {};
+        return passRest();
+    }
+
+    // Steps over what a page still holds of a packet that began before it. False: that goes on behind it.
+    bool passRest()
+    {
+        while (skipping_ && segment_ < page_.segments()) {
+            const uint8_t n = page_.lacing()[segment_++];
+            offset_ += n;
+            skipping_ = n == 255;
+        }
+        return !skipping_;
     }
 
     // Goes on where the packet that is damaged has ended: to the first packet that begins behind it, or in front of the page
@@ -402,12 +543,7 @@ private:
             if (page.serial != serial_)
                 continue;
             start(page.at, 0);
-            while (skipping_ && segment_ < page_.segments()) {
-                const uint8_t n = page_.lacing()[segment_++];
-                offset_ += n;
-                skipping_ = n == 255;
-            }
-            if (!skipping_)
+            if (passRest())
                 return true;
         }
         return false;
@@ -556,6 +692,7 @@ private:
     Page page_;
     size_t segment_ = 0, whole_ = 0, offset_ = 0; // the next piece of the page, and the pieces up to its last packet's end
     std::vector<uint8_t> partial_;
+    LongPacket long_;
     bool skipping_ = false, fresh_ = true;
     bool lost_ = false;    // the way to the next packet is not known
     bool guessed_ = false; // nor is the exact place of the one it goes on with

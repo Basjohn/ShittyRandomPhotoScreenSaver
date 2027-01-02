@@ -210,7 +210,7 @@ leave (`smp/host/sound.py`); it sends no table yet, that comes with the store. A
 
 **One more build before B3** (audit, 2 January; file and line in
 `.artifacts/evidence/audits/player/20270102_audio_core/`). None of it is heard today, because nobody sends a table yet.
-The first five are written and wait for their build; where a box names a test, its control stands in `controls.json`:
+All nine are written and wait for their build; where a box names a test, its control stands in `controls.json`:
 
 - [~] A volume turned down in the moment an unknown device comes in counts for that one too: it begins at the newest.
       One test says a volume at each question the engine asks during a change, one after the other.
@@ -221,10 +221,11 @@ The first five are written and wait for their build; where a box names a test, i
 - [~] The state shows a new device only together with its own volume; without a device it has neither volume nor
       `known`.
 - [~] Taking mute off is never heard at an older level, not for one period, also where a softer table was sent before.
-- [ ] An MP3 without its length: 260 seconds were told as 2429. A guess looks at more than one place of the file.
-- [ ] Ratings of Picard in FLAC, Ogg and Opus; half stars come out the same from MP3 and FLAC.
-- [ ] An Ogg file with a cover of 20 MB is read whole for a look at it; the cover is skipped unless it is asked for.
-- [ ] A test that picture and group arrive at the system, and that a refusal is told.
+- [~] An MP3 without its length: 260 seconds were told as 2429. A guess looks at more than one place of the file.
+- [~] Ratings of Picard in FLAC, Ogg and Opus; half stars come out the same from MP3 and FLAC.
+- [~] An Ogg file with a cover of 20 MB is read whole for a look at it; the cover is skipped unless it is asked for.
+      How much is read then is for the build to measure.
+- [~] A test that picture and group arrive at the system, and that a refusal is told.
 
 For B3: each table is built from the newest rows. Exclusive use goes past Windows' own volume on devices that have none
 in hardware, so switching it on can be much louder: it starts soft, and its control says so. The host leaves out names

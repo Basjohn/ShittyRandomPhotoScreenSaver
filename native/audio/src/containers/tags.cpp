@@ -397,6 +397,23 @@ void readComments(const Look &look, uint64_t at, uint64_t end, const TagListener
     }
 }
 
+uint64_t endOfComments(const Look &look, uint64_t at, uint64_t end)
+{
+    const uint8_t *p = at + 4 <= end ? look(at, 4) : nullptr;
+    if (!p)
+        return 0;
+    at += 4 + uint64_t(le32(p)); // the writing program's name
+    if (at + 4 > end || !(p = look(at, 4)))
+        return 0;
+    uint32_t count = le32(p);
+    for (at += 4; count; --count) {
+        if (at + 4 > end || !(p = look(at, 4)))
+            return 0;
+        at += 4 + uint64_t(le32(p));
+    }
+    return at <= end ? at : 0;
+}
+
 // What it shows, its kind of file, a word about it, its size and colours, how long it is, and itself. Before each text stands its length.
 void readPictureBlock(const Look &look, uint64_t at, uint64_t end, const TagListeners &who)
 {

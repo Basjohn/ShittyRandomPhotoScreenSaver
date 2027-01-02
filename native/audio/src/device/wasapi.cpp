@@ -26,6 +26,7 @@
 
 #include "../engine/bell.h"
 #include "device.h"
+#include "naming.h"
 
 namespace srpss_audio {
 
@@ -76,6 +77,22 @@ std::wstring wide(const std::string &text)
     MultiByteToWideChar(CP_UTF8, 0, text.data(), int(text.size()), out.data(), length);
     return out;
 }
+
+// Windows' list of volumes, where each stream is an entry unless its group says otherwise.
+class SessionPlate final : public Nameplate {
+public:
+    explicit SessionPlate(IAudioSessionControl &session) : session_(session) { }
+    bool name(const std::string &text) override { return SUCCEEDED(session_.SetDisplayName(wide(text).c_str(), nullptr)); }
+    bool icon(const std::string &text) override { return SUCCEEDED(session_.SetIconPath(wide(text).c_str(), nullptr)); }
+    bool group(const std::string &text) override
+    {
+        GUID id {};
+        return SUCCEEDED(CLSIDFromString(wide(text).c_str(), &id)) && SUCCEEDED(session_.SetGroupingParam(&id, nullptr));
+    }
+
+private:
+    IAudioSessionControl &session_;
+};
 
 std::string narrow(const wchar_t *text)
 {
@@ -185,20 +202,15 @@ public:
     // Windows' list of volumes shows this, and not the process. It stays with the session, which every stream of a program shares.
     void tell(const Program &program)
     {
-        HRESULT result = S_OK;
-        const auto session = got<IAudioSessionControl>(
-            [this](IAudioSessionControl **to) { return client_->GetService(__uuidof(IAudioSessionControl), reinterpret_cast<void **>(to)); },
-            &result);
-        const auto take = [&](HRESULT one) { result = SUCCEEDED(result) ? one : result; };
-        if (session && !program.name.empty())
-            take(session->SetDisplayName(wide(program.name).c_str(), nullptr));
-        if (session && !program.icon.empty())
-            take(session->SetIconPath(wide(program.icon).c_str(), nullptr));
-        if (GUID group {}; session && !program.group.empty()) {
-            const HRESULT is = CLSIDFromString(wide(program.group).c_str(), &group);
-            take(SUCCEEDED(is) ? session->SetGroupingParam(&group, nullptr) : is);
+        const auto session = got<IAudioSessionControl>([this](IAudioSessionControl **to) {
+            return client_->GetService(__uuidof(IAudioSessionControl), reinterpret_cast<void **>(to));
+        });
+        if (session) {
+            SessionPlate plate(*session);
+            named_ = introduce(plate, program);
+        } else {
+            named_ = false;
         }
-        named_ = SUCCEEDED(result);
     }
 
     bool named() const override { return named_; }

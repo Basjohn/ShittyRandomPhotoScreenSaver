@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "../engine/bell.h"
+#include "naming.h"
 
 namespace srpss_audio {
 
@@ -75,6 +76,25 @@ int64_t steady() // nanoseconds, CLOCK_MONOTONIC, as Python's perf_counter
     return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 
+// What a server is told of a program when it connects.
+class Properties final : public Nameplate {
+public:
+    Properties(const Library &pulse, pa_proplist *list) : pulse_(pulse), list_(list) { }
+    bool name(const std::string &text) override
+    {
+        called = text.c_str();
+        return true;
+    }
+    bool icon(const std::string &text) override { return pulse_.proplist_sets(list_, PA_PROP_APPLICATION_ICON_NAME, text.c_str()) >= 0; }
+    bool group(const std::string &text) override { return pulse_.proplist_sets(list_, PA_PROP_APPLICATION_ID, text.c_str()) >= 0; }
+
+    const char *called = nullptr; // it goes with the connection itself. None: the library takes the process's
+
+private:
+    const Library &pulse_;
+    pa_proplist *const list_;
+};
+
 // One connection to the server. Whoever uses it moves it on; only wake() is for other threads.
 class Link {
 public:
@@ -83,12 +103,9 @@ public:
         pa_proplist *ours = pulse.proplist_new();
         if (program.music)
             pulse.proplist_sets(ours, PA_PROP_MEDIA_ROLE, "music");
-        if (!program.icon.empty() && pulse.proplist_sets(ours, PA_PROP_APPLICATION_ICON_NAME, program.icon.c_str()) < 0)
-            named_ = false;
-        if (!program.group.empty() && pulse.proplist_sets(ours, PA_PROP_APPLICATION_ID, program.group.c_str()) < 0)
-            named_ = false;
-        const char *const name = program.name.empty() ? nullptr : program.name.c_str(); // none: the library takes the process's
-        context_ = pulse.context_new_with_proplist(pulse.mainloop_get_api(loop_), name, ours);
+        Properties plate(pulse, ours);
+        named_ = introduce(plate, program);
+        context_ = pulse.context_new_with_proplist(pulse.mainloop_get_api(loop_), plate.called, ours);
         pulse.proplist_free(ours);
     }
     ~Link()

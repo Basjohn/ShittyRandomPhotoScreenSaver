@@ -32,6 +32,7 @@ struct Unit {
     double rare = 0.0;           // it says so only once in so many seconds
     bool stalled = false;        // it takes no more sound and wakes nobody
     bool heals = false;          // the next opening ends that
+    bool named = true;           // the system takes what it is told of who plays
     int asleep = 0;              // for so many ticks it plays on, but nobody is woken
     double fast = 0.0;           // its second is that much shorter than the computer's
     double jitter = 0.0;         // of what it says about its place, in seconds

@@ -118,6 +118,8 @@ inline Look lookInto(const std::vector<uint8_t> &bytes, const Reader &file)
 
 // Vorbis' comments, as FLAC, Opus and Vorbis have them, in [at, end).
 void readComments(const Look &look, uint64_t at, uint64_t end, const TagListeners &who);
+// Where they end, by the lengths that stand in front of each of them, without a look at what they say. 0: nobody can tell.
+uint64_t endOfComments(const Look &look, uint64_t at, uint64_t end);
 // A picture as FLAC keeps it, in a block of its own.
 void readPictureBlock(const Look &look, uint64_t at, uint64_t end, const TagListeners &who);
 

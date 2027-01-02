@@ -405,6 +405,34 @@ TEST(mp3_a_look_at_a_file_that_says_its_length_nowhere_is_near_it_and_what_plays
     }
 }
 
+TEST(mp3_a_song_that_begins_softly_is_not_told_as_many_times_as_long)
+{
+    Sound sound { 44100, 2, 16, std::vector<int32_t>(size_t(17 * 44100 * 2), 0) };
+    for (int i = 0; i < 3; ++i) {
+        const Sound loud = tenSeconds();
+        sound.samples.insert(sound.samples.end(), loud.samples.begin(), loud.samples.end());
+    }
+    const Bytes bare = encode(sound, { .variable = true, .notes = false });
+    const std::vector<size_t> frames = framesOf(bare);
+    const double all = double(bare.size()) / double(frames.size()), first = double(frames[600]) / 600.0;
+    CHECK(first * 2 < all && frames[600] > 50000); // by its beginning it would be more than twice as long
+    proveGuess(bare, 0.1);
+
+    // The encoder's notes know how long a frame is on the average, though the file does not end where they say. No frame is read.
+    const Bytes noted = encode(sound, { .variable = true }), longer = Writer().bytes(noted).bytes(Bytes(5000, 'x')).data;
+    const auto read = [](const Bytes &file, bool isGuessed) {
+        size_t count = 0;
+        CountedReader reader(file, count);
+        const Probed is = *probe(reader, false, kNoStop);
+        Reason reason;
+        const int64_t there = openTrack(file, reason)->frames();
+        CHECK_SAME(is.guessed, isGuessed);
+        CHECK(std::abs(double(is.frames - there)) <= 0.02 * double(there));
+        return count;
+    };
+    CHECK(read(longer, true) <= read(noted, false) + 65536);
+}
+
 TEST(mp3_another_tag_changes_nothing_of_a_song_seen_from_outside)
 {
     const Bytes little = id3Tag(4, { textFrame("TITLE=Another name") }), much = id3Tag(3, { { "PRIV", Bytes(150001, 'x') }, textFrame("TITLE=And another") });
