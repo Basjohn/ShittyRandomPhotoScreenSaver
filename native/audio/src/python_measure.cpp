@@ -65,12 +65,14 @@ PyObject *run(PyObject *self, PyObject *)
     Pass &pass = held<Pass>(self);
     std::optional<Measurement> found;
     bool isBehind = false;
+    uint64_t taken = 0;
     try {
         const Unlocked unlocked;
         isBehind = behind([&] {
             Reason reason;
             if (const std::unique_ptr<Reader> reader = openFile(pass.path, pass.stop, reason)) {
                 found = measure(*reader, pass.places, pass.stop);
+                taken = reader->taken();
             } else if (!pass.stop.load()) {
                 found.emplace().waveform.resize(pass.places * 2);
                 found->trouble = std::move(reason);
@@ -84,7 +86,7 @@ PyObject *run(PyObject *self, PyObject *)
         Py_RETURN_NONE;
     const Measurement &is = *found;
     static_assert(sizeof(LoudnessCounts) == 4000);
-    return Py_BuildValue("{s:N,s:d,s:d,s:N,s:N,s:N,s:N,s:N,s:N,s:L,s:N,s:s,s:s,s:N,s:s,s:s,s:i,s:N}", "loudness", numberOrNone(is.loudness), "peak", is.peak,
+    return Py_BuildValue("{s:N,s:d,s:d,s:N,s:N,s:N,s:N,s:N,s:N,s:L,s:N,s:s,s:s,s:N,s:s,s:s,s:i,s:N,s:K}", "loudness", numberOrNone(is.loudness), "peak", is.peak,
                          "mixture", is.mixture, "blocks", bytesOf(is.counts.data(), sizeof(is.counts)), "waveform",
                          bytesOf(is.waveform.data(), is.waveform.size()), "line",
                          bytesOf(is.line.data(), is.line.size()), "voice",
@@ -92,7 +94,7 @@ PyObject *run(PyObject *self, PyObject *)
                          static_cast<long long>(is.frames), "format", formatOf(is.format), "codec",
                          is.format.rate ? codecName(is.codec) : "", "not_played", notPlayed(is.narrow), "gaps", listOf(is.gaps, gapOf), "fault",
                          faultName(is.trouble.fault), "reason", is.trouble.text.c_str(), "measured_by", kMeasuredBy, "behind",
-                         PyBool_FromLong(isBehind));
+                         PyBool_FromLong(isBehind), "read", static_cast<unsigned long long>(taken));
 }
 
 PyObject *stop(PyObject *self, PyObject *)
@@ -144,6 +146,7 @@ PyMethodDef methods[] = {
       "- frames, format, codec, not_played, gaps: as state() of an engine has them;\n"
       "- measured_by: a number to be kept with the others. When runtime_info() has a higher one the song is measured again;\n"
       "- behind: whether it did stand back. False: the system did not allow it, so more of it waits until nothing plays;\n"
+      "- read: how many bytes of the file that took;\n"
       "- fault and reason: why this is not all of the song, or, with a rate of 0, nothing of it. Else both are ''." },
     { "stop", stop, METH_NOARGS, "stop(): run() ends with None at once, or as soon as it begins. For any thread." },
     { nullptr, nullptr, 0, nullptr }

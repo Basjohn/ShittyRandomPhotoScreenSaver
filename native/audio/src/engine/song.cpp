@@ -21,10 +21,10 @@ int64_t convert(int64_t frames, uint32_t from, uint32_t to)
 
 Song::Song(uint64_t id, Opener opener) : id_(id), opener_(std::move(opener)), parts_(1) { count(); }
 
-std::unique_ptr<Track> Song::open(uint64_t part, const Reading &reading, Reason &reason, TagListener *also) const
+std::unique_ptr<Track> Song::open(uint64_t part, const Reading &reading, Reason &reason, TagListener *also, bool mayGuess) const
 {
     std::unique_ptr<Reader> reader = opener_(reading.stop, reason);
-    return reader ? Track::open(std::make_unique<Stoppable>(std::move(reader), reading), reason, part, also) : nullptr;
+    return reader ? Track::open(std::make_unique<Stoppable>(std::move(reader), reading), reason, part, also, mayGuess) : nullptr;
 }
 
 size_t Song::indexOf(uint64_t part) const

@@ -6,6 +6,7 @@ on what the app has understood. The rule is the one of the app's own sounds (``c
 """
 from __future__ import annotations
 
+import sys
 import threading
 import time
 from collections.abc import Callable
@@ -13,10 +14,21 @@ from typing import Any
 
 from core.audio.core_module import AudioCore
 from smp.audio import loader
+from ui.app_icon import icon_path_candidates
 
 MEMORY_RATE = 48000
 #: How far the memory's time goes in one step.
 STEP_S = 0.02
+#: All our music is one entry in the system's list of volumes, whichever process plays it and whenever: Windows wants a number
+#: nobody else has, Linux an identity.
+GROUP = "{DA4C5E15-732D-4623-8EE0-589E0FA3B2FE}" if sys.platform == "win32" else "srpss"
+
+
+def shown() -> dict[str, str]:
+    """What the system's list of volumes shows of us: this process has no window it could take a name or a picture from. Without
+    a picture Windows shows the program's own. Linux knows pictures by their name in a theme, and no theme has ours."""
+    pictures = (str(path) for path in icon_path_candidates() if path.is_file()) if sys.platform == "win32" else ()
+    return {"name": "SRPSS", "icon": next(iter(pictures), ""), "group": GROUP}
 
 
 def make_engine(silent: bool, load: Callable[..., AudioCore] = loader.load) -> tuple[Any, Any]:
@@ -25,7 +37,8 @@ def make_engine(silent: bool, load: Callable[..., AudioCore] = loader.load) -> t
         core = load()
         return core.module.Engine(rate=MEMORY_RATE), core.module
     core = load(name=loader.LISTENER_NAME)
-    return core.module.Engine(listener=True), core.module
+    # The leave to have a device alone is the music's, and it is used only where the user says so for that device.
+    return core.module.Engine(listener=True, alone=True, **shown()), core.module
 
 
 class MemoryTime:

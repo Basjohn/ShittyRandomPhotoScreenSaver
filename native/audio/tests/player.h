@@ -3,6 +3,7 @@
 #include <chrono>
 #include <memory>
 #include <thread>
+#include <type_traits>
 #include <utility>
 
 #include "../src/engine/engine.h"
@@ -21,6 +22,11 @@ inline srpss_audio::Loudness measuredAs(double loudness, double peak = 0.0, doub
     is.mixture = mixture;
     return is;
 }
+
+// A wish for the song and one for the speakers together. The second goes to the devices that have no row of their own.
+struct Wishing : srpss_audio::Wishes {
+    srpss_audio::Room room {};
+};
 
 // An engine with its output and everything a test tells it. `kPatience`: milliseconds its end waits for what is heard. None,
 // where the time is the test's.
@@ -69,6 +75,22 @@ struct PlayerOf {
         next(reading(file), id, after, together, measured);
     }
     void sound(const srpss_audio::Wishes &wishes) { engine.command({ ++number, Kind::Sound, 0, 0, nullptr, 1.0, false, {}, 0, wishes }); }
+    // A template, so that a list in braces always means the song's wishes alone.
+    template <typename Both>
+        requires std::is_same_v<Both, Wishing>
+    void sound(const Both &wishes)
+    {
+        sound(static_cast<const srpss_audio::Wishes &>(wishes));
+        srpss_audio::DeviceTable table;
+        table.other.speakers = wishes.room;
+        devices(table);
+    }
+    void devices(const srpss_audio::DeviceTable &table)
+    {
+        engine.command({ ++number, Kind::Devices, 0, 0, nullptr, 1.0, false, {}, 0, {}, {}, {}, {},
+                         std::make_shared<const srpss_audio::DeviceTable>(table) });
+    }
+    void volume(double level, const std::string &device) { engine.command({ ++number, Kind::Volume, 0, 0, nullptr, level, false, device }); }
     void ring(bool on) { engine.command({ ++number, Kind::Ring, 0, 0, nullptr, 1.0, on, {} }); }
     void jump(uint64_t id) { engine.command({ ++number, Kind::Track, id, 0, nullptr, 1.0, false, {} }); }
     // One that waits for a disk; gate->release() lets it go on.

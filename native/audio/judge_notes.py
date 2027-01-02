@@ -141,6 +141,8 @@ def ours(program: Path, file: Path, scratch: Path) -> dict:
     told = json.loads(done.stdout)
     if told.pop("fault"):
         raise ValueError(f"the core refuses it: {told['reason']}")
+    if told.pop("estimated"):
+        raise ValueError("the core only estimates its length, and FFmpeg's is held against an exact one: give the file notes, or make it shorter")
     found = {name: value for name, value in told.items() if name in (*NOTES, "seconds") and value not in ("", [], -1)}
     if told["cover"]:
         found["cover"] = scratch.read_bytes()

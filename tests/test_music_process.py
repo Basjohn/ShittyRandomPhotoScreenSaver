@@ -6,6 +6,7 @@ import subprocess
 import sys
 import threading
 import time
+from pathlib import Path
 from types import SimpleNamespace
 
 import psutil
@@ -13,9 +14,9 @@ import pytest
 from PySide6.QtNetwork import QLocalSocket
 
 from core.music_link import words
-from core.process.messages import packed
 from core.music_link.start import Started, command
 from core.music_link.where import pipe_name
+from core.process.messages import packed
 from core.product import DASHBOARD, PLAYER, SCREENSAVER
 from smp.audio import loader
 from tests._music_process import (  # noqa: F401  (the fixtures and the mark are for pytest)
@@ -625,7 +626,9 @@ def test_who_is_silent_never_gets_a_module_that_can_open_a_device():
     module = SimpleNamespace(Engine=lambda **how: how)
     load = lambda **which: asked.append(which) or SimpleNamespace(module=module)        # noqa: E731
     assert make_engine(True, load)[0] == {"rate": 48000} and asked == [{}]
-    assert make_engine(False, load)[0] .keys() == {"listener"} and asked[1] == {"name": loader.LISTENER_NAME}
+    heard = make_engine(False, load)[0]
+    assert heard["listener"] is heard["alone"] is True and asked[1] == {"name": loader.LISTENER_NAME}
+    assert heard["name"] == "SRPSS" and (Path(heard["icon"]).is_file() if WINDOWS else heard["icon"] == "")
     for word in ("off", "Off", "no", ""):                                   # what the app takes for silence, its music does, too
         assert _handed([f"--app-sounds={word}"]).count("--app-sounds=off") == 1
     assert _handed(["--fresh"]) == _handed([]) and "--verbose" in _handed(["--verbose"])

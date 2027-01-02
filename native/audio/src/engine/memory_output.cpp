@@ -4,12 +4,15 @@
 
 namespace srpss_audio {
 
-Reason MemoryOutput::open(const Format &wish, Format &given)
+Reason MemoryOutput::open(const Format &wish, Planned &given)
 {
     std::lock_guard lock(mutex_);
+    if (row_.alone && !mayAlone_)
+        return noLeave();
     begun_ = time();
     passed_ = 0;
-    format_ = given = likely(wish);
+    given = likely(wish);
+    format_ = given.format;
     ++opened_;
     return {};
 }
@@ -31,6 +34,34 @@ void MemoryOutput::stop()
 }
 
 void MemoryOutput::close() { }
+
+bool MemoryOutput::alone()
+{
+    std::lock_guard lock(mutex_);
+    return alone_ || (row_.alone && mayAlone_);
+}
+
+Reason MemoryOutput::route(const std::string &device)
+{
+    return device.empty() || device == kDevice ? Reason {} : Reason { Fault::Device, "The device is not there." };
+}
+
+void MemoryOutput::devices(std::shared_ptr<const DeviceTable> table)
+{
+    DeviceRow row = table->of(kDevice); // first: there may be no memory for it
+    std::lock_guard lock(mutex_);
+    row_ = std::move(row);
+}
+
+OutputState MemoryOutput::state()
+{
+    OutputState state;
+    state.device = kDevice, state.name = "Memory", state.ready = true;
+    state.devices.push_back({ kDevice, "Memory", true }); // no effect of any system stands behind it
+    std::lock_guard lock(mutex_);
+    state.raw = row_.raw, state.alone = row_.alone && mayAlone_;
+    return state;
+}
 
 uint32_t MemoryOutput::wait()
 {
