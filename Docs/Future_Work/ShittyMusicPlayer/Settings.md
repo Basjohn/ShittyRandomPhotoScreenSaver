@@ -56,12 +56,11 @@ force construction of the saver.
       Settings navigation/presentation descriptor, setting-specific live/recreate/defer policy. UI cannot declare a
       low-level unsafe change live.
 - [ ] The player's settings are a store of their own in the music's process
-      ([§14.0](#140-one-settings-window-the-same-pages-one-owner-of-the-values-lead-23-dec-2026)), one slice for each
-      feature (`sliced_roots`), with its own models, declarations and cost contracts, never keys inside the app's
-      sections. The mechanism needs no rework ([Settings architecture](../../Architecture/Settings_Architecture.md)). A
-      key is declared once, and its row, model, admission and default come from that; only where a pane stands stays
-      under `widgets.music_workspace` ([§0A.4](Reentry.md#0a4-ssot-owners)). No key, stub, placeholder root or flag
-      before admission (operator, 19 Dec: "no frankenstein").
+      ([§14.0](#140-one-settings-window-the-same-pages-one-owner-of-the-values-lead-23-dec-2026)), one part for each
+      feature, with its own models, declarations and cost contracts, never keys inside the app's sections. A key is
+      declared once, and its row, model, admission and default come from that; only where a pane stands stays under
+      `widgets.music_workspace` ([§0A.4](Reentry.md#0a4-ssot-owners)). No key, stub, placeholder root or flag before
+      admission (operator, 19 Dec: "no frankenstein").
 - [ ] The few keys the app itself keeps for the player (where a pane stands) are named in
       `engine/settings_live_apply.py`: an unnamed key takes the full rebuild. Closing Settings must not touch playback.
       A slider (volume, EQ) is heard while dragged and written once, at release, with its line in `CONTRACTS`.
@@ -198,12 +197,15 @@ key of its own, and the first one's was gone.
 
 - [ ] **Before any of this is built the lead designs it whole** (plan audit, 27 Dec). The
       [architecture](../../Architecture/Settings_Architecture.md) calls a second store a redesign for the lead, and this
-      is one: `JsonSettingsStore` alone knows no defaults, no migration, no refusal of a bad value, no Reset;
-      `SettingsManager` does that above it. To be said: what does it in the music's process, how a window's Cancel, Undo
-      and Reset reach it, and that the boxes above, written for the shared Settings session, follow.
+      is one: defaults, migration, the refusal of a bad value and Reset are `SettingsManager`'s today. To be said: what
+      does it in the music's process, how a window's Cancel, Undo and Reset reach it, and that the boxes above, written
+      for the shared Settings session, follow.
 - [ ] One store for the player's settings, in the music's process, in a file of its own in the SMP profile's folder. It
-  is the only writer. It uses the store of today (`JsonSettingsStore`: 17 MB and 0.2 s with Python), not the
-  `SettingsManager`, which brings the Visualizers' models with it (four times the modules, 0.8 s).
+      is the only writer. **Not the store of today** (audit of 2 Jan, tried): `JsonSettingsStore` cuts keys at their
+      dots, so a table by the names of devices, and the equalizer's presets, are gone after a reload, and it carries the
+      forms of the widgets' and Visualizers' older versions. Nor `SettingsManager`, which brings the Visualizers' models
+      (0.8 s). The lead's first choice: one small file, written whole (`core/utils/atomic_files.py`) from the table of
+      controls; a few dozen keys need no slices.
 - [ ] A window sends "set this key" and gets every change back, whoever made it. So the panel, the Settings page and a
       second window show the same value at once. It holds the last known values to draw from and never writes a file.
 - [ ] While a slider is dragged, the value is sent as a trial and heard; at release it is stored, once. Undo takes one

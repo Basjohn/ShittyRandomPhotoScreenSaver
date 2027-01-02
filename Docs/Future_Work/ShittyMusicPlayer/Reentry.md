@@ -285,7 +285,9 @@ explicitly, for a real consumer; loose process-global singletons that survive sh
 - [ ] **Two products of different age** (lead, 2 January 2027). Each product is installed and updated by itself, so the
   process may be older or newer than a window. It is the program file of whichever app started it.
   - *The window is newer:* it asks the process to make room. That one saves queue and place, ends at the next pause or
-    change of song, and the newer one starts and goes on from there. Nobody hears more than the gap between two songs.
+    change of song and says why, and the newer one starts. If music played by the listener's press, it goes on by
+    itself: [the press is handed over](Music_Process.md#3-the-pipe). What is heard of it is the time of one program
+    start between two songs; measured in a build.
   - *The window is older:* it has the [basic set](#2c-three-of-our-programs-open-at-once-lead-26-dec-2026) and says
     which of our apps needs an update for the rest. Alone, it starts a process of its own age, which plays files and its
     queue, [leaves the newer library untouched](Track_Data.md#migrations-and-recovery) and says so.
@@ -350,16 +352,17 @@ started last shows the Visualizer and the other pauses its own: the same rule, o
   player, and needs proof that a process without a window may use it at all. Then the Screensaver needs no exception of
   its own ("reads our own session"), and Linux gets the same without a second way.
 - [ ] **A basic set that never changes its meaning:** what plays (title, artist, cover, length, place), the chosen
-  player, play, pause, next, previous, seek, volume, where the Visualizers' sound lies, the sender's version, "make
-  room" and "I close". Every version understands it, so an old Screensaver beside a new
-  player still works. The Screensaver gets this set and no more. Everything else (queue, library, equalizer) is for a
-  window of the same version.
+  player, play, pause, next, previous, seek, volume, where the Visualizers' sound lies, the sender's version, the name
+  of this run of the music's process, "make room", "I close" and "I end" with its reason ([each
+  one](Music_Process.md#3-the-pipe)). Every version understands it, so an old Screensaver beside a new player still
+  works. The Screensaver gets this set and no more. Everything else (queue, library, equalizer) is for a window of the
+  same version.
 - [ ] **All windows show the same,** because none keeps a state of its own. The process sends what changed, once, to
   whoever is connected; a window works out the running place from (place, moment, speed). Nobody asks on a timer.
 - [ ] **The chosen player is one choice for all of them.** Whoever picks Spotify in the player sees Spotify on the
   Screensaver too. Where the music's process does not run, each program keeps its own provider setting, as today.
-- [ ] **Windows send what they want, never "the other way round".** "Play" and "pause", with the number of the state
-  they saw. Two hands at once, or a late command, then cannot undo each other.
+- [ ] **Windows send what they want, never "the other way round".** "Play", "pause", this volume, this song: the last
+      one counts. A step (next, previous) says from which song, so two hands at once are not two steps.
 - [ ] **An open connection says who is there,** as in `core/running_apps.py`. No music's process: one attempt at the
   start of a lease and none after; that link's news says when to try again, so the music's process says there, too, that
   it runs. The Screensaver never starts it.

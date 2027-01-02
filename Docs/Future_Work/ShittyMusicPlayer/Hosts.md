@@ -209,10 +209,10 @@ How the switch goes:
   D5](../../Audits/Code_Audit_Audio_Core_2026-12-24.md#d5-the-volume-mixer-shows-no-name)).
 - [ ] **Tray:** one icon, the app's.
 - [ ] **Its end.** The music ends with the last window of the Dashboard or the player; a Screensaver that is connected
-  does not hold it. A program that closes says so over the pipe. A connection that ends without that word is a crash,
-  and only then does the music play on alone: the next start finds it and takes it over. If none comes, it ends with
-  the song that is heard, after ten minutes at the latest, and at once if it was paused; queue and place are saved
-  (lead, 2 January 2027).
+  does not hold it. A program that closes says so over the pipe and waits for the answer. A connection that ends without
+  that word is a crash, and only then does the music play on alone: the next start finds it and takes it over. If none
+  comes, it ends with the song that is heard, after ten minutes at the latest, and at once if it was paused; queue and
+  place are saved (lead, 2 January 2027).
 
 **What the music's process adds around the core** ([its design](Music_Process.md); step 5; the last three from the audio
 audit, 24 Dec):
@@ -239,8 +239,9 @@ audit, 24 Dec):
       each window what is new since that window last heard from it ([what the pipe
       carries](Reentry.md#2c-three-of-our-programs-open-at-once-lead-26-dec-2026)). To be settled before the pipe is
       designed ([D4](../../Audits/Code_Audit_Audio_Core_2026-12-24.md#d4-one-host-only)).
-- [ ] **Sleep pauses, and the place is kept** (lead, 24 Dec). The process gets the system's message and sends an
-      ordinary pause; waking starts nothing. Today a song goes on by itself after the night
+- [ ] **Sleep pauses, and the place is kept** (lead, 24 Dec). The process gets the system's message, [for which it needs
+      a window nobody sees](Music_Process.md#4-inside-the-process), and sends an ordinary pause; waking starts nothing.
+      Today a song goes on by itself after the night
       ([D6](../../Audits/Code_Audit_Audio_Core_2026-12-24.md#d6-after-sleep-the-music-goes-on-by-itself)).
 
 ### 8.1 Profile + settings/storage + packaging
