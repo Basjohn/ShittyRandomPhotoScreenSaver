@@ -262,28 +262,31 @@ or lacks safe headroom, **fail/skip visibly** rather than writing to SSD or real
     database.**
   - **What each event may write.** This is also the table in the code, `EVENTS` in `smp/library/writes.py` `[~]`:
     whoever writes names its event, and a test holds the two together. 1 MB is free for each; the numbers of work that
-    nobody waits for are ceilings, a song counts once a day however often it comes again, and they are guesses until the
-    scanner and the measuring are measured. For a hand's act they are a measure that only the log holds it to.
+    nobody waits for are ceilings, and a song counts once a day however often it comes again. Those of the scan come
+    from a library of 200,000 songs with the real tables: 22 kB a song into the journal in pieces of 500 and 37 in
+    pieces of ten, up to as much again into the file, and room; L4 measures them again with the real scanner, L8 those
+    of the measuring. For a hand's act they are a measure that only the log holds it to.
 
     | Event | In the code | At most | Writes | Must not |
     | --- | --- | --- | --- | --- |
     | Rescan, nothing changed | none | nothing | nothing at all | touch a row to note that it was seen |
-    | File new or changed | `scan` | 32 kB a song, 2000 MB an hour | that song's facts and its search entry | touch hearts, groups, edits |
-    | File moved or renamed | `moved` | 32 kB a song, 200 MB an hour | its place, if the song [is known again](#song-identity) | make a second song of it |
-    | File gone, or its drive | `away` | 32 kB a song, 10 MB an hour | one mark for the folder or the drive | one write a song; deleting anything |
-    | A new rule of names | `names` | 32 kB a song, 2000 MB an hour | keys, sort texts and search words, in idle time | touch what the listener or the file says |
+    | File new or changed | `scan` | 100 kB a song, 16000 MB a day | that song's facts and its search entry | touch hearts, groups, edits |
+    | File moved or renamed | `moved` | 100 kB a song, 4000 MB a day | its place, if the song [is known again](#song-identity) | make a second song of it |
+    | File gone, or its drive | `away` | 100 kB a song, 100 MB a day | one mark for the folder or the drive | one write a song; deleting anything |
+    | Keys, search words or what is shown made again | `shown` | 100 kB a song, 16000 MB a day | keys, sort texts and search words, in idle time | touch what the listener or the file says |
     | Heart, rating | `heart` | 64 kB a song, never held back | one row in one step | rewrite a list |
-    | A song played | `played` | 64 kB a song, never held back | its count, the time and [the play](Library_Store.md#3-the-tables), once, at its end or when left | write while it plays |
+    | A song played | `played` | 128 kB a song, never held back | its count, the time and [the play](Library_Store.md#3-the-tables), once, at its end or when left | write while it plays |
     | Playlist, group, bookmark | `list` | 64 kB a song, never held back, flushed | one row for each entry | rewrite the list |
-    | Words edited by hand | `edit` | 64 kB a song, never held back, flushed | the edit, and what is shown of it | touch the file's own words |
+    | Words edited by hand | `edit` | 300 kB a song, never held back, flushed | the edit, and what is shown of it | touch the file's own words |
     | Picture set | `picture` | 64 kB a song, never held back, flushed | one reference, one file, [where the listener wants it](Library.md#save-artwork) | copy a file that lies in the music folder already |
-    | Missing songs cleared | `clear` | 64 kB a song, never held back, flushed | the songs go, their words stay in the playlists; a copy comes first | touch songs that are only away |
-    | Measured | `measured` | 128 kB a song, 500 MB an hour | the sound's row and parts in `derived.db` | touch `library.db`: the key in the file's row is an event of its own, named with L8 |
-    | Lookup | `lookup` | 32 kB a song, 100 MB an hour | permitted results in `derived.db`, definitive misses up to 30 days within provider limits | ask again at every look |
-    | Artwork found by the order | `cover` | 16 kB a song, 100 MB an hour | the chosen source and the folder's date in `derived.db` | search the folder again while its date is the same |
-    | New library, new form, copy given back | `renew` | 1 time the file, never held back | another file, which takes the place of the one before | change a file in itself |
-    | The weekly copy | `copy` | 2 times the file, 2000 MB an hour | one file, when a week is over and something of the listener's changed | copy the same again |
-    | Empty pages given back | `rewrite` | 3 times the file, 2000 MB an hour | the file once, at most once a month | run while somebody asks for something |
+    | Missing songs cleared | `clear` | 100 kB a song, never held back, flushed | the songs go, their words stay in the playlists; a copy comes first | touch songs that are only away |
+    | Measured | `measured` | 128 kB a song, 8000 MB a day | the sound's row and parts in `derived.db` | touch `library.db`: the key in the file's row is an event of its own, named with L8 |
+    | Lookup | `lookup` | 32 kB a song, 500 MB a day | permitted results in `derived.db`, definitive misses up to 30 days within provider limits | ask again at every look |
+    | Artwork found by the order | `cover` | 32 kB a song, 1000 MB a day | the chosen source and the folder's date in `derived.db` | search the folder again while its date is the same |
+    | New library, new form, copy given back | `renew` | 2 times the file, never held back | another file, which takes the place of the one before | change a file in itself |
+    | A copy before something big | `kept` | 1 time the file, never held back | one file | keep more than three of them |
+    | The weekly copy | `copy` | 4 times the file | one file, when a week is over and something of the listener's changed | copy the same again |
+    | Empty pages given back | `rewrite` | 3 times the file | the file once, at most once a month | run while somebody asks for something |
     | Queue and position | none | | [a record of their own](Hosts.md#one-program-on-the-screen-one-for-the-music-lead-23-dec-2026), not in `library.db`: the place on pause, close and once a minute at most, the queue when it has changed | go with every tick of the seek bar |
     | Playing another player ([the switch](Media.md#42-source-and-media-provider-arbitration)) | none | nothing | nothing | enter foreign songs into the library |
 
@@ -294,9 +297,10 @@ or lacks safe headroom, **fail/skip visibly** rather than writing to SSD or real
       on I/O ...
     after we're confident it won't go rogue with churn/writes"). Built `[~]`. The thread that writes counts its bytes,
     journal included, out of SQLite's own index of the journal; beside what the system says of a process with 2.9 MB
-    written that is 0.1 % more. Work nobody waits for (a scan, measuring, upkeep) has a ceiling for each hour and for
-    the songs it was about in the last day; above it that work stops until the next start, and the log says which event
-    wrote how much. What the listener does is never held back.
+    written that is 0.1 % more. Work nobody waits for (a scan, measuring, upkeep) has a ceiling for each day and for the
+    songs it was about in it (one by the hour would stop an honest first scan, and not a slow circle); above it that
+    work stops until the next start, and the log says which event wrote how much. What the listener does is never held
+    back.
   - <a id="from-d-to-c"></a>**From D: to its real place, once and on proof.** While it is built, the library of *every*
     run from source lies on the D: root as well, not only that of the tests: the store refuses every other place in such
     a run (`place_of_trials`, `refuse_a_real_place` in `smp/library/files.py`, which go with this step). It moves to the

@@ -106,6 +106,10 @@ class Asked:
         assert over.wait(60), f"no answer to {ask}"
         return answers[0]
 
+    def bring(self, event: str, piece: Callable[[sqlite3.Connection], Any], songs: Any = ()) -> Answer:
+        """As the scanner does, for the library that is open."""
+        return self.store.write_and_wait(event, piece, songs=songs, edition=self.store._heard)
+
     def get(self, sql: str) -> list[tuple]:
         answer = self("ask", lambda library: library.execute(sql).fetchall())
         assert answer.fault is None, answer.fault
@@ -210,7 +214,7 @@ def careless_form(path: Path, form: Form, source: Path | None, **_: Any) -> None
         library.execute("PRAGMA user_version=2")
 
 
-def careless_copy(connection: sqlite3.Connection, folder: Path, why: str) -> Path:
+def careless_copy(connection: sqlite3.Connection, folder: Path, why: str, *_: Any) -> Path:
     """The control: the copy has its name before it is whole."""
     made = files._new_name("library.db", folder, why)
     with open(made, "wb") as target:
@@ -255,7 +259,7 @@ def main(what: str, folder: Path, line: int) -> None:
         return
     elif what == "count":                               # our count, beside what the system says
         before = system_says()
-        scanned = [store.store.write_and_wait("scan", add(n, 200), songs=range(200)) for n in range(20)]
+        scanned = [store.bring("scan", add(n, 200), range(200)) for n in range(20)]
         hearts = [store("write", "heart", add(-1 - n), songs=(n,)) for n in range(10)]
         copied = store("copy_now")
         assert not any(answer.fault for answer in (*scanned, *hearts, copied))

@@ -61,8 +61,10 @@ SENTENCES = {
             "Nothing is lost. Try again in a moment.",
     "disk": "The drive with your library gave an error: {place}. Nothing was changed. Try again. If it happens again, have the "
             "drive checked.",
-    "full": "The drive with your library is full: {place}. Make some room there. What you do until then is written as soon as it "
-            "fits, and adding songs has stopped.",
+    "full": "The drive with your library is full or nearly full: {place}. Make some room there. What you do until then is written as "
+            "soon as it fits, as long as the player runs, and adding songs has stopped.",
+    "lost": "The last {need} of your changes could not be written before the player closed, and are not kept. The drive with your "
+            "library was full, held by another program or not there: {place}.",
     "room": "Your library needs {need} MB of free space for a moment, and there is less: {place}. Nothing was changed. Make some "
             "room there and try again.",
     "newer": "Your library was last used by a newer version of the player, and this one cannot read it. Nothing was changed. "
@@ -78,6 +80,9 @@ SENTENCES = {
                "what you do is still kept. It tries again the next time it starts.",
     "slow": "That took too long and was stopped. Nothing was changed.",
     "closed": "The player is closing its library.",
+    "shut": "Your library is not open yet. Try again in a moment.",
+    "copy": "This copy is damaged or not there any more, and cannot be taken back. Your library is as it was. Choose another one.",
+    "other": "Another library has taken the place of the one this was meant for. Nothing was changed.",
     "failed": "That could not be done. Nothing was changed, and the log says more.",
 }
 
@@ -101,11 +106,17 @@ _BY_CODE = {
 }
 
 
+#: Faults that pass by themselves or by the listener's hand, so that the same act may well succeed the next time.
+PASSING = frozenset(("full", "held", "disk", "away"))
+
+
 def kind_of(error: BaseException) -> str:
     """What SQLite's or the system's error means for a listener. "Held" is never "broken": a scanner looks like a closed door."""
     if isinstance(error, Refused):
         return error.fault.kind
     if isinstance(error, sqlite3.Error):
+        if getattr(error, "sqlite_errorcode", 0) == sqlite3.SQLITE_READONLY_DBMOVED:
+            return "disk"                               # another file lies in its place, or none: to be opened again
         return _BY_CODE.get(getattr(error, "sqlite_errorcode", 0) & 0xFF, "failed")
     if isinstance(error, OSError):
         if error.errno in (errno.ENOSPC, errno.EDQUOT) or getattr(error, "winerror", None) in (39, 112):
@@ -205,6 +216,8 @@ class Form(NamedTuple):
     steps: tuple[Step, ...]
     own: tuple[str, ...] = ()           # tables of the listener's work: each has as many rows after a step as before it
     by_number: tuple[str, ...] = ()     # of derived.db: what hangs on the library's numbers, emptied when those mean others
+    again: tuple[str, ...] = ()         # of library.db: tables that ``make_again`` can drop and make out of the others, in one go, so
+    make_again: Callable[[sqlite3.Connection], None] | None = None          # that a damaged search index is no damaged library
 
 
 class Opened(NamedTuple):
@@ -272,7 +285,7 @@ def one(connection: sqlite3.Connection, question: str) -> Any:
 def size(path: str | Path) -> int:
     try:
         return os.path.getsize(path)
-    except FileNotFoundError:
+    except OSError:                                     # not there, or its drive is not: whoever opens it hears the reason
         return 0
 
 
@@ -318,27 +331,86 @@ def bring(folder: Path, form: Form, *, known: bool = False, app: str = "", editi
 
 def bring_derived(folder: Path, form: Form, edition: str, app: str = "") -> str:
     """The same for what can be made again, and the name of its file: it is never a reason to refuse the library. A broken one is
-    put aside and begun anew; a newer program's stays its own, and ours lies beside it."""
+    put aside and begun anew; a newer program's stays its own, and ours lies beside it. '': it cannot be had just now."""
     try:
         bring(folder, form, app=app, edition=edition)
     except Refused as refused:
         if refused.fault.kind == "newer" and "older" not in form.file:
             form = form._replace(file="derived.older.db")
             return bring_derived(folder, form, edition, app)
-        if refused.fault.kind not in ("broken", "form"):
-            raise
-        derived_anew(folder, form, edition, app)
-    except sqlite3.DatabaseError as error:
-        if kind_of(error) != "broken":
-            raise
-        derived_anew(folder, form, edition, app)
+        return anew_if_broken(refused, folder, form, edition, app)
+    except (sqlite3.Error, OSError) as error:
+        return anew_if_broken(error, folder, form, edition, app)
     return form.file
+
+
+def anew_if_broken(error: Exception, folder: Path, form: Form, edition: str, app: str) -> str:
+    try:
+        if kind_of(error) in ("broken", "form"):
+            derived_anew(folder, form, edition, app)
+            return form.file
+    except (Refused, sqlite3.Error, OSError) as again:
+        error = again
+    logger.warning("[LIBRARY] %s cannot be had: %s. The library does without it", form.file, kind_of(error))
+    return ""
+
+
+def empty(form: Form) -> bytes:
+    """The form's tables with nothing in them, for a reader whose file is not there."""
+    with closing(sqlite3.connect(":memory:", autocommit=True)) as made:
+        made.executescript(_TABLES)
+        for step in form.steps:
+            made.executescript(step.make) if isinstance(step.make, str) else step.make(made)
+        return made.serialize()
 
 
 def derived_anew(folder: Path, form: Form, edition: str, app: str = "") -> None:
     _renew(folder / form.file, form, None, app=app, edition=edition, keep="aside")
     *older, _ = sorted((folder / COPIES).glob("derived.*.aside.*.db")) or [None]
     _gone(file for old in older for file in (old, *_sides(old)))
+
+
+def bad_tables(path: Path, how: str = "ro") -> list[str]:
+    """The tables whose pages or entries cannot be right, "" for the file as a whole. Reads all of it."""
+    try:
+        with closing(connect(path, how)) as connection:
+            if one(connection, "PRAGMA quick_check(1)") == "ok":
+                return []
+            tables = [name for name, in connection.execute("SELECT name FROM sqlite_schema WHERE type = 'table'")]
+            return [name for name in tables if not _whole(connection, name)] or [""]
+    except sqlite3.Error as error:
+        return [""] if kind_of(error) == "broken" else []           # what cannot be read at all is no finding
+
+
+def _whole(connection: sqlite3.Connection, table: str) -> bool:
+    try:
+        return one(connection, 'PRAGMA quick_check("{}")'.format(table.replace('"', '""'))) == "ok"
+    except sqlite3.DatabaseError:
+        return False
+
+
+def made_again(connection: sqlite3.Connection, form: Form, bad: list[str]) -> bool:
+    """Whether all that is bad could be made out of what is good. A search table ``words`` brings ``words_data`` and others."""
+    if form.make_again is None or not all(name in form.again or name.startswith(tuple(f"{table}_" for table in form.again)) for name in bad):
+        return False
+    try:
+        connection.execute("BEGIN IMMEDIATE")
+        form.make_again(connection)
+        connection.execute("COMMIT")
+        return one(connection, "PRAGMA quick_check(1)") == "ok"
+    except sqlite3.Error as error:
+        if kind_of(error) in PASSING:
+            raise
+        return False
+    finally:
+        if connection.in_transaction:
+            connection.execute("ROLLBACK")
+
+
+def damage(path: Path) -> Path:
+    """A mark beside the library once a page of it was found damaged, so that the next start does not take it for whole. It goes
+    with the file."""
+    return path.with_name(path.name + ".damaged")
 
 
 def same_edition(connection: sqlite3.Connection, form: Form, edition: str) -> None:
@@ -368,7 +440,19 @@ def _sweep(path: Path) -> None:
     for left in (path.with_name(path.name + ".next"), path.parent / COPIES / "part.db"):
         _gone((left, *_sides(left)))
     if path.exists() and path.stat().st_nlink > 1:
-        _gone(file for file in (path.parent / COPIES).glob("*.db") if file.samefile(path))
+        for file in (path.parent / COPIES).glob("*.db"):
+            if file.samefile(path):
+                _take_back(file, path)
+
+
+def _take_back(kept: Path, path: Path) -> None:
+    """An exchange that did not come to its end: what was kept is still the file in use under a second name. Its journal may lie
+    with that name alone by now and goes back first."""
+    ours, theirs = _sides(path)[0], _sides(kept)[0]
+    if size(theirs) and not size(ours):
+        shutil.copyfile(theirs, ours)
+        _flush(ours)
+    _gone((kept, *_sides(kept)))
 
 
 def _room(folder: Path, need: int) -> None:
@@ -419,11 +503,11 @@ def _take_steps(made: sqlite3.Connection, form: Form, app: str) -> None:
 
 
 def _renew(path: Path, form: Form, source: Path | None, *, app: str = "", edition: str = "", keep: str = "", rewritten: bool = False,
-           give_way: Callable[[], bool] | None = None) -> None:
+           give_way: Callable[[], bool] | None = None, wrote: Callable[[int], None] = lambda bytes_: None) -> None:
     """Makes the file that takes the place of ``path``, out of ``source`` or of nothing, and exchanges the two.
 
     ``keep``: as what the one before stays in ``copies``; "aside" says that it is broken and is not asked for anything.
-    ``give_way``: asked again and again, and a True ends it with nothing changed."""
+    ``give_way``: asked again and again, and a True ends it with nothing changed. ``wrote`` hears the bytes, also then."""
     folder, new = path.parent, path.with_name(path.name + ".next")
     try:
         if path.exists() and keep != "aside":
@@ -434,7 +518,7 @@ def _renew(path: Path, form: Form, source: Path | None, *, app: str = "", editio
             with closing(connect(source, "copy")) as old:
                 old.set_progress_handler(give_way, 20_000)
                 before = _counts(old, form.own)
-                old.execute("VACUUM INTO ?", (str(new),))
+                old.execute("VACUUM INTO ?", (new.as_uri(),))           # a name that is no text goes through as well
         with closing(connect(new, "rwc")) as made:
             # Nobody else has this file, and a kill throws it away: until its one flush it needs no journal on the disk.
             for line in ("journal_mode=MEMORY", "synchronous=OFF", "foreign_keys=OFF"):
@@ -455,10 +539,15 @@ def _renew(path: Path, form: Form, source: Path | None, *, app: str = "", editio
                 logger.warning("[LIBRARY] a step of %s failed: %s %s", form.file, type(error).__name__, getattr(error, "sqlite_errorname", ""))
                 raise Refused("form") from error
             _check(made, before)
+            if missing := set((*form.own, *form.by_number, *form.again)) - set(_counts(made, (*form.own, *form.by_number, *form.again))):
+                logger.error("[LIBRARY] %s names tables that no step makes: %s", form.file, ", ".join(sorted(missing)))
+                raise Refused("form")
             made.execute("PRAGMA journal_mode=WAL")
         _flush(new)
+        wrote(size(new))
         _exchange(new, path, keep)
     except BaseException:
+        wrote(size(new))
         _gone((new, *_sides(new)))
         raise
 
@@ -469,13 +558,16 @@ def _exchange(new: Path, path: Path, keep: str) -> None:
         # A journal that outlives its file would be played into the next one. What is still in it here belongs to a file that is
         # broken or gone, and is kept with it.
         if size(f"{path}-wal"):
-            shutil.copyfile(f"{path}-wal", f"{kept or _new_name(path.name, path.parent, 'aside')}-wal")
+            journal = _sides(kept or _new_name(path.name, path.parent, "aside"))[0]
+            shutil.copyfile(f"{path}-wal", journal)
+            _flush(journal)
         _gone(_sides(path))
         _patiently(lambda: replace_durable(new, path))
     except BaseException:
         if kept:
-            _gone((kept, *_sides(kept)))                # it is still a second name of the file in use
+            _take_back(kept, path)
         raise
+    _gone((damage(path),))
 
 
 # -- Copies ------------------------------------------------------------------------------------------------------------
@@ -524,28 +616,26 @@ def _only_the_newest(folder: Path) -> None:
             _gone((old.path, *_sides(old.path)))
 
 
-def pages_size(connection: sqlite3.Connection) -> int:
-    return one(connection, "PRAGMA page_count") * one(connection, "PRAGMA page_size")
-
-
-def copy(connection: sqlite3.Connection, folder: Path, why: str) -> Path:
+def copy(connection: sqlite3.Connection, folder: Path, why: str, wrote: Callable[[int], None] = lambda bytes_: None) -> Path:
     """A copy of the library as it is now, beside one that writes. It gets its name when it is whole and on the disk, and only
-    then does the oldest one go."""
+    then does the oldest one go. ``wrote`` hears its bytes, also when it is given up."""
     (folder / COPIES).mkdir(exist_ok=True)
     part = folder / COPIES / "part.db"
     _gone((part, *_sides(part)))
-    _room(folder, int(1.1 * pages_size(connection)))
+    _room(folder, int(1.1 * one(connection, "PRAGMA page_count") * one(connection, "PRAGMA page_size")))
     try:
-        connection.execute("VACUUM INTO ?", (str(part),))
-        with closing(connect(part, "copy")) as made:
-            if one(made, "PRAGMA quick_check(1)") != "ok":
-                raise Refused("broken", folder)
+        connection.execute("VACUUM INTO ?", (part.as_uri(),))
+        if bad_tables(part, "copy"):                            # the copy went wrong, which says nothing of the library
+            logger.warning("[LIBRARY] a copy that was just made is damaged, and goes")
+            raise Refused("failed")
         _flush(part)
         named = _new_name("library.db", folder, why)
         _patiently(lambda: replace_durable(part, named))
     except BaseException:
+        wrote(size(part))
         _gone((part, *_sides(part)))
         raise
+    wrote(size(named))
     _only_the_newest(folder)
     return named
 
@@ -571,8 +661,13 @@ def copy_is_due(connection: sqlite3.Connection, folder: Path, form: Form) -> boo
     age = time.time() - datetime.strptime(last.path.name.split(".")[3], "%Y%m%d").timestamp()
     if -86400 < age < WEEK_S:
         return False
-    with closing(connect(last.path, "copy")) as old:
-        return _work(connection, form) != _work(old, form)
+    now = _work(connection, form)
+    try:
+        with closing(connect(last.path, "copy")) as old:
+            return now != _work(old, form)
+    except (sqlite3.Error, OSError) as error:           # a copy that cannot be read is none, and no fault of the library's
+        logger.warning("[LIBRARY] the last copy cannot be read: %s", kind_of(error))
+        return True
 
 
 def offers(folder: Path, form: Form) -> tuple[list[tuple[Copy, dict[str, int]]], dict[str, int] | None]:
@@ -589,14 +684,22 @@ def offers(folder: Path, form: Form) -> tuple[list[tuple[Copy, dict[str, int]]],
     return [(copy, held) for copy, held in found if held is not None], rows(folder / form.file, "ro")
 
 
-def give_back(folder: Path, form: Form, source: Path | None, app: str = "") -> None:
+def give_back(folder: Path, form: Form, source: Path | None, app: str, wrote: Callable[[int], None]) -> None:
     """A copy, or an empty library for None, takes the library's place under a new edition. The one before stays: among the copies
     if it is whole, aside if not. The copy itself stays as well."""
     path, keep = folder / form.file, "before"
-    if source is not None and _head(source, form, folder) > len(form.steps):
-        with closing(connect(source, "copy")) as connection:
-            if one(connection, "SELECT reads_from FROM library") > len(form.steps):
-                raise Refused("newer", folder)
+    if source is not None:
+        try:
+            newer = _head(source, form, folder) > len(form.steps)
+            with closing(connect(source, "copy")) as connection:
+                if newer and one(connection, "SELECT reads_from FROM library") > len(form.steps):
+                    raise Refused("newer", folder)
+        except (Refused, sqlite3.Error, OSError) as error:
+            if kind_of(error) == "broken" or not source.exists():
+                raise Refused("copy") from error
+            raise
+        if bad_tables(source, "copy"):
+            raise Refused("copy")
     try:
         if path.exists():
             _head(path, form, folder)
@@ -605,7 +708,7 @@ def give_back(folder: Path, form: Form, source: Path | None, app: str = "") -> N
         if kind_of(error) != "broken":
             raise
         keep = "aside"
-    _renew(path, form, source, app=app, edition=secrets.token_hex(4), keep=keep)
+    _renew(path, form, source, app=app, edition=secrets.token_hex(4), keep=keep, wrote=wrote)
     _only_the_newest(folder)
 
 
@@ -616,5 +719,5 @@ def rewrite_is_due(connection: sqlite3.Connection) -> bool:
             and abs(time.time() - one(connection, "SELECT rewritten FROM library")) > MONTH_S)
 
 
-def rewrite(folder: Path, form: Form, give_way: Callable[[], bool]) -> None:
-    _renew(folder / form.file, form, folder / form.file, rewritten=True, give_way=give_way)
+def rewrite(folder: Path, form: Form, give_way: Callable[[], bool], wrote: Callable[[int], None]) -> None:
+    _renew(folder / form.file, form, folder / form.file, rewritten=True, give_way=give_way, wrote=wrote)

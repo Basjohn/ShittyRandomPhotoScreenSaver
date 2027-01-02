@@ -109,7 +109,10 @@ def test_nobody_who_asks_waits_for_the_disk(root):
             slowest = max(slowest, time.perf_counter() - began)
         assert slowest < 0.1
         with pytest.raises(ValueError, match="nobody waits"):
-            store.store.write_and_wait("heart", add(1))
+            store.bring("heart", add(1))
+        answers = []                                     # nor does a thread of the store's wait for itself
+        store("ask", lambda library: answers.append(pytest.raises(ValueError, store.bring, "scan", add(1))))
+        assert len(answers) == 1
         assert len(store("ask", batches).value) <= 200
 
 
@@ -438,7 +441,7 @@ def test_a_full_drive_stops_the_scan_and_the_heart_comes_through_when_there_is_r
     """SQLite is told that the drive ends here. The heart's own third try finds room, as if the listener had made some."""
     with opened(root) as store:
         pages = store("write", "heart", lambda library: library.execute(f"PRAGMA max_page_count={files.one(library, 'PRAGMA page_count')}").fetchone()[0]).value
-        scanned = store.store.write_and_wait("scan", add(1, 400))
+        scanned = store.bring("scan", add(1, 400))
         assert scanned.fault.kind == "full" and store.heard == ["full"] and store("ask", batches).value == set()
         tries = []
 
@@ -450,7 +453,7 @@ def test_a_full_drive_stops_the_scan_and_the_heart_comes_through_when_there_is_r
 
         assert store("write", "heart", heart).fault is None and len(tries) == 3
         assert store.heard == ["full", ""] and store.get("SELECT DISTINCT batch FROM song") == [(2,)]
-        assert store.store.write_and_wait("scan", add(3)).fault is None
+        assert store.bring("scan", add(3)).fault is None
 
 
 def test_too_little_room_for_a_copy_is_said_before_anything_is_written(root, monkeypatch):
@@ -590,7 +593,7 @@ def test_a_page_of_it_that_went_bad_costs_what_was_measured_and_nothing_else(roo
         derived.execute("INSERT INTO sound VALUES (x'02', 0)")
 
     with opened(root) as store:
-        assert store.store.write_and_wait("measured", piece).fault is None
+        assert store.bring("measured", piece).fault is None
         assert store.get("SELECT count(*) FROM derived.sound") == [(1,)] and store("ask", batches).value == {1} and store.heard == []
 
 
@@ -684,12 +687,12 @@ def test_while_a_question_holds_the_journal_the_scan_waits_outside_and_the_heart
         go, reads = threading.Event(), threading.Event()
         store.store.ask(lambda library: (library.execute("SELECT count(*) FROM song").fetchone(), reads.set(), go.wait()), lambda answer: None)
         reads.wait()
-        scanned = [store.store.write_and_wait("scan", add(n, 100)).fault for n in range(2, 12)]
+        scanned = [store.bring("scan", add(n, 100)).fault for n in range(2, 12)]
         assert scanned[0] is None and scanned[-1].kind == "held"
         assert store("write", "heart", add(99)).fault is None
         go.set()
         store.get("SELECT 1")
-        assert store.store.write_and_wait("scan", add(100)).fault is None           # control: nobody holds it now
+        assert store.bring("scan", add(100)).fault is None           # control: nobody holds it now
 
 
 # -- The brake ------------------------------------------------------------------------------------------------------------
@@ -697,7 +700,7 @@ def test_while_a_question_holds_the_journal_the_scan_waits_outside_and_the_heart
 def _circle(store: Asked, songs: int, rounds: int, hearts: bool = True) -> tuple[int, files.Fault | None]:
     """A scan that writes the same songs again and again, and a heart after each round."""
     for turn in range(rounds):
-        answer = store.store.write_and_wait("scan", lambda library: library.execute("UPDATE song SET title = title || ?", (str(turn % 10),)),
+        answer = store.bring("scan", lambda library: library.execute("UPDATE song SET title = title || ?", (str(turn % 10),)),
                                             songs=range(songs))
         if hearts:
             assert store("write", "heart", add(1000 + turn), songs=(turn,)).fault is None
@@ -708,35 +711,37 @@ def _circle(store: Asked, songs: int, rounds: int, hearts: bool = True) -> tuple
 
 def test_a_scan_that_writes_in_a_circle_is_stopped_and_named_and_the_hearts_stay(root, monkeypatch, caplog):
     with opened(root / "a") as store, caplog.at_level(logging.WARNING):
-        store.store.write_and_wait("scan", add(1, 200), songs=range(200))
+        store.bring("scan", add(1, 200), songs=range(200))
         turns, fault = _circle(store, 200, 2000)
         assert fault is not None and fault.kind == "stopped" and store.heard == ["stopped"]
         assert turns > 20                                # it is a brake on a circle and not on a scan
         line, = (record.getMessage() for record in caplog.records if "stops until" in record.getMessage())
         assert line.startswith("[LIBRARY] scan stops") and re.search(r"heart [\d.]+ [kM]B", line) and "a song" not in line
         assert store.store._brake.written["scan"] < 2 * (FREE + 200 * EVENTS["scan"].song)
-        assert store.store.write_and_wait("moved", add(2)).fault is None            # another work is not its fault
+        assert store.bring("moved", add(2)).fault is None            # another work is not its fault
         assert len(store.get("SELECT DISTINCT batch FROM song WHERE batch >= 1000")) == turns + 1
     # Control: without a measure the same circle goes on.
-    monkeypatch.setitem(writes.EVENTS, "scan", Event(song=10**9, hour=10**12))
+    monkeypatch.setitem(writes.EVENTS, "scan", Event(song=10**9))
     with opened(root / "b") as store:
-        store.store.write_and_wait("scan", add(1, 200), songs=range(200))
+        store.bring("scan", add(1, 200), songs=range(200))
         assert _circle(store, 200, turns + 20, hearts=False) == (turns + 20, None)
 
 
-def test_the_measure_goes_by_songs_by_hours_and_by_a_clock_nobody_puts_back():
+def test_the_measure_goes_by_songs_by_days_and_by_a_clock_nobody_puts_back(caplog):
     now = [0.0]
 
     def brake(**sizes) -> Brake:
         return Brake(lambda which: sizes.get(which, 0), lambda: now[0])
 
     each = EVENTS["scan"].song
+    first = brake()                                      # a first scan of 200,000 songs, at twice what was measured
+    assert not any(first.charge("scan", 500 * 74 * KB, range(n * 500, n * 500 + 500)) for n in range(400))
     fair = brake()                                       # every song once, a great library
     assert not any(fair.charge("scan", 500 * each, range(n * 500, n * 500 + 500)) for n in range(100)) and not fair.stopped
     circle = brake()                                     # the same bytes, always for the same songs
     assert [circle.charge("scan", 500 * each, range(500)) for _ in range(3)] == [False, True, False] and circle.stopped == {"scan"}
-    hour = brake()                                       # ever new songs, and far too many bytes in an hour
-    assert any(hour.charge("moved", 500 * each, range(n * 500, n * 500 + 500)) for n in range(20))
+    new = brake()                                        # a circle that gives its songs ever new names is over within the day
+    assert any(new.charge("moved", 500 * each, range(n * 500, n * 500 + 500)) for n in range(200))
     days = brake()                                       # the same songs once a day
     for _ in range(30):
         assert not days.charge("scan", 500 * each, range(500))
@@ -745,12 +750,19 @@ def test_the_measure_goes_by_songs_by_hours_and_by_a_clock_nobody_puts_back():
     stopped = []
     for _ in range(24):
         stopped.append(slow.charge("scan", 200 * each, range(500)))
-        now[0] += writes.HOUR_S
+        now[0] += 3600
+    over = brake()                                       # a day is over, and the last pages of its songs go into the file only now
+    assert not over.charge("measured", 300 * 40 * KB, range(300))
+    now[0] += writes.DAY_S + 1
+    assert not over.charge("measured", 300 * 40 * KB) and not over.charge("measured", 40 * KB, (301,)) and not over.stopped
     assert True in stopped
-    hand = brake()
-    assert not any(hand.charge("heart", 100 * MB, (1,)) for _ in range(100)) and not hand.stopped
+    hand = brake()                                       # never held back, and the log says it once a day
+    with caplog.at_level(logging.WARNING):
+        caplog.clear()
+        assert not any(hand.charge("played", 48 * KB, (1,)) for _ in range(3000)) and not hand.stopped
+        assert len(caplog.records) == 1 and "played goes on" in caplog.records[0].getMessage()
     copy = brake(library=10 * MB)
-    assert [copy.charge("copy", 10 * MB) for _ in range(3)] == [False, False, True]
+    assert [copy.charge("copy", 10 * MB) for _ in range(5)] == [False] * 4 + [True]
 
 
 def test_our_count_is_what_the_system_says(root):
@@ -760,7 +772,7 @@ def test_our_count_is_what_the_system_says(root):
     system, *ours = _over(process).split()
     counted = {name: int(bytes_) for name, bytes_ in (part.split("=") for part in ours)}
     print(f"\nthe system says {int(system)}, we counted {sum(counted.values())}: {counted}")
-    assert abs(sum(counted.values()) / int(system) - 1) < 0.02 and set(counted) == {"scan", "heart", "copy"}
+    assert abs(sum(counted.values()) / int(system) - 1) < 0.02 and set(counted) == {"scan", "heart", "kept"}
     with closing(files.connect(root / "library.db")) as library:
         before, journal, only = system_says(), Journal(root / "library.db"), 0
         journal.begin()
@@ -786,15 +798,264 @@ def test_the_table_of_events_in_the_plan_is_the_table_in_the_code():
         for line in text.splitlines():
             cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
             if len(cells) == 5 and (name := re.fullmatch(r"`(\w+)`", cells[1])):
-                number = {unit: int(amount) for amount, unit in re.findall(r"(\d+) (kB a song|MB an hour|times? the file)", cells[2])}
+                number = {unit: int(amount) for amount, unit in re.findall(r"(\d+) (kB a song|MB a day|times? the file)", cells[2])}
                 found[name[1]] = Event(number.get("kB a song", 0) * KB, number.get("times the file", 0) + number.get("time the file", 0),
-                                       number.get("MB an hour", 0) * MB, "never held back" in cells[2], "flushed" in cells[2],
+                                       number.get("MB a day", 0) * MB, "never held back" in cells[2], "flushed" in cells[2],
                                        "derived" if "`derived.db`" in cells[3] else "library")
         return found
 
     assert rows(page) == EVENTS
-    assert rows(page.replace("32 kB a song", "33 kB a song")) != EVENTS
+    assert rows(page.replace("100 kB a song", "101 kB a song")) != EVENTS
     assert rows("\n".join(line for line in page.splitlines() if "`heart`" not in line)) != EVENTS
+
+
+# -- What the audit found ----------------------------------------------------------------------------------------------------
+
+def test_a_damaged_copy_is_that_copys_fault_and_never_the_librarys(root, monkeypatch):
+    """At upkeep a new one is made; given back, it is refused with its own sentence, and so is one that is gone."""
+    with opened(root) as store:
+        store("write", "heart", add(1))
+        assert store("upkeep").value == ["copy"]
+        copy, = files.copies(root)
+        copy.path.write_bytes(copy.path.read_bytes()[:20480] + os.urandom(20480))
+        monkeypatch.setattr(files, "WEEK_S", -10**9)
+        assert store("upkeep").value == ["copy"] and store.heard == []
+        assert store("give_back", copy).fault.kind == "copy" and store("write", "heart", add(2)).fault is None
+        copy.path.unlink()
+        assert store("give_back", copy).fault.kind == "copy" and store("ask", batches).value == {1, 2} and store.heard == []
+
+
+def test_a_copy_is_charged_what_it_wrote_and_three_before_something_big_stop_nothing(root):
+    """Control: the one that is made in quiet has its measure still."""
+    with opened(root) as store:
+        store("write", "heart", add(1, 8000))
+        real, calls = store.store._reader.called, [0]
+        store.store._reader.called = lambda: True        # somebody asks at once, each time
+        for _ in range(3):
+            assert store("upkeep").fault.kind == "slow"
+        store.store._reader.called = real
+        assert store("upkeep").value == ["copy"] and store.heard == []
+        for _ in range(4):
+            assert store("copy_now").fault is None
+        assert store.heard == [] and calls and not store.store._brake.stopped
+        size = files.copies(root)[0].size
+        assert 4 * size <= store.store._brake.written["kept"] <= 4.1 * size
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows lets nobody take a folder away from under an open file")
+def test_a_drive_that_goes_and_comes_back_keeps_the_heart_and_the_lock(root):
+    """A folder moved away and back stands for it. Nobody else can write meanwhile, and nothing is called damaged."""
+    with opened(root / "a") as store:
+        store("write", "heart", add(1))
+        os.rename(root / "a", root / "off")
+        shutil.copytree(root / "off", root / "back")     # other files of the same content, as after a new mount
+        over = threading.Event()
+        store.store._is_open = False                     # the first error of the disk
+        store.store.write("heart", add(2), lambda answer: over.set())
+        assert not over.wait(0.5)
+        os.rename(root / "back", root / "a")
+        assert over.wait(20) and store("open").fault is None
+        second = Asked(root / "a")
+        assert second("open").fault.kind == "open"
+        second.close()
+        assert store("ask", batches).value == {1, 2} and "broken" not in store.heard
+
+
+def test_after_an_error_of_the_disk_all_is_opened_anew_lock_included(root, monkeypatch):
+    """The same on both systems, with an error that a dead drive gives. While it is off another program may take the library: then it
+    is refused here, and it comes back by itself."""
+    with opened(root) as store:
+        store("write", "heart", add(1))
+        dead, real, off = store.store._writing["library"], files.check_place, [True]
+        monkeypatch.setattr(store.store, "_try", lambda act, event, t=store.store._try: t(act, event)
+                            if store.store._writing.get("library") is not dead else store_module.Answer(fault=files.Refused("disk", root).fault))
+        monkeypatch.setattr(files, "check_place", lambda *them: real(*them) if not off[0] else (_ for _ in ()).throw(files.Refused("away", root)))
+        over = threading.Event()
+        store.store.write("heart", add(2), lambda answer: over.set())
+        assert not over.wait(0.3)
+        off[0] = False
+        assert over.wait(20) and store("ask", batches).value == {1, 2}
+        assert _refused(root).kind == "open" and "broken" not in store.heard
+
+
+def test_an_error_that_nobody_expected_ends_no_thread(root, monkeypatch):
+    with opened(root) as store:
+        store("write", "heart", add(1))
+        real, once = Journal.written, [True]
+
+        def written(self, *them):
+            if once:
+                once.clear()
+                raise OSError(22, "a device which does not exist")
+            return real(self, *them)
+
+        monkeypatch.setattr(Journal, "written", written)
+        assert store("write", "heart", add(2)).fault.kind == "failed" and store.heard == ["failed"]
+        assert store("write", "heart", add(3)).fault is None and store.bring("scan", add(4), range(5)).fault is None
+        assert store("ask", batches).value >= {1, 3, 4} and store.heard == ["failed", ""]
+
+        class Dead:                                      # its drive is gone: it cannot even be closed
+            def __init__(self, file):
+                self.file = file
+
+            def __getattr__(self, name):
+                return getattr(self.file, name)
+
+            def close(self):
+                self.file.close()
+                raise OSError(22, "a device which does not exist")
+
+        for journal in store.store._journals.values():
+            journal._open = journal._open and Dead(journal._open)
+    with opened(root):                                   # the end came, and the lock went with it
+        pass
+
+
+@pytest.mark.skipif(os.name != "nt", reason="only Windows lets one program lock another out")
+def test_held_after_it_was_rewritten_it_opens_by_itself(root, monkeypatch):
+    monkeypatch.setattr(files._patiently, "__defaults__", (0.2,))
+    monkeypatch.setattr(files, "rewrite_is_due", lambda connection: True)
+    monkeypatch.setattr(files, "copy_is_due", lambda *_: False)
+    with opened(root) as store:
+        store("write", "heart", add(1))
+        real, held = files.rewrite, threading.Event()
+        monkeypatch.setattr(files, "rewrite", lambda *them: (real(*them), threading.Timer(1.5, _hold(root / "library.db")).start(), held.set()))
+        store.store.upkeep()
+        assert held.wait(20)
+        assert store("write", "heart", add(2)).fault is None and store("ask", batches).value == {1, 2}
+
+
+def test_an_act_for_the_library_before_is_not_done_on_the_one_that_was_given_back(root):
+    """A heart and a scanner's piece that wait behind it. Control: once the caller has heard of it, they are done."""
+    with opened(root) as store:
+        store("write", "heart", add(1))
+        copy = store("copy_now").value
+        store("write", "heart", add(2))
+        faults, before, stands, go = [], store.opened.edition, threading.Event(), threading.Event()
+        store.store.write("heart", lambda library: (stands.set(), go.wait()))
+        stands.wait()
+        given = threading.Thread(target=lambda: faults.append(store("give_back", next(one for one in files.copies(root) if one.path == copy)).fault))
+        given.start()
+        while not store.store._writer._soon:
+            time.sleep(0.001)
+        store.store.write("heart", add(3), lambda answer: faults.append(answer.fault.kind))
+        go.set()
+        given.join()
+        assert sorted(faults, key=str) == [None, "other"]
+        assert store.store.write_and_wait("scan", add(4), songs=(1,), edition=before).fault.kind == "other"
+        assert store.bring("scan", add(5), (1,)).fault is None and store("ask", batches).value == {1, 5}
+
+
+def test_what_is_lost_at_the_end_is_said_with_its_number(root):
+    with opened(root) as store:
+        pages = store.get("PRAGMA page_count")[0][0]
+        store("write", "heart", lambda library: library.execute(f"PRAGMA max_page_count={pages}").fetchone() and None)
+        faults = []
+        for n in range(20):
+            store.store.write("heart", add(n, 400), lambda answer: faults.append(answer.fault.kind))
+        while "full" not in store.heard:
+            time.sleep(0.01)
+    assert faults == ["lost"] * 20 and store.heard[-1] == "lost" and store.store._lost == 20
+
+
+def test_with_little_room_only_the_hand_writes(root, monkeypatch):
+    with opened(root) as store:
+        monkeypatch.setattr(store_module, "ROOM_LEFT", 10**18)
+        assert store.bring("scan", add(1), (1,)).fault.kind == "full" and store("write", "heart", add(2)).fault is None
+        assert store.heard == ["full"]
+        monkeypatch.setattr(store_module, "ROOM_LEFT", 0)
+        assert store.bring("scan", add(1), (1,)).fault is None and store.heard == ["full", ""]
+
+
+def test_damage_that_was_found_is_known_at_the_next_start_and_a_search_index_is_none(root):
+    words = Step("CREATE VIRTUAL TABLE words USING fts5 (title, content='', contentless_delete=1)")
+
+    def make(library):
+        library.execute("DROP TABLE words")
+        library.execute(words.make)
+        library.execute("INSERT INTO words (rowid, title) SELECT id, title FROM song")
+
+    form = LIBRARY._replace(steps=(*LIBRARY.steps, words), again=("words",), make_again=make)
+    search = lambda library: library.execute("SELECT count(*) FROM words WHERE words MATCH 'song'").fetchone()       # noqa: E731
+    for what, bad in (("UPDATE words_data SET block = x'FFFFFFFFFF' WHERE id = 10", False), (None, True)):
+        folder = root / str(bad)
+        with opened(folder, form) as store:
+            store("write", "heart", add(1, 2000))
+            store("write", "heart", make)
+            if what:
+                store("write", "heart", lambda library: library.execute(what))
+                assert store("ask", search).value == (2000,) and store.heard == []
+        if bad:
+            data = bytearray((folder / "library.db").read_bytes())
+            at = len(data) // 8192 * 4096
+            data[at:at + 8192] = os.urandom(8192)
+            (folder / "library.db").write_bytes(data)
+            with opened(folder, form) as store:
+                store("ask", lambda library: library.execute("SELECT sum(length(title)), sum(length(by_title)) FROM song, own").fetchall())
+                store("ask", lambda library: library.execute("PRAGMA integrity_check").fetchall())
+                store("write", "heart", lambda library: library.execute("DELETE FROM song"))
+                assert store.heard == ["broken"]
+            store = Asked(folder, form)                  # at once, and not when a list meets the page
+            assert store("open").fault is None and store.heard == ["broken"]
+            assert store("write", "heart", add(9)).fault.kind == "broken"
+            assert store("give_back", None).fault is None and store("write", "heart", add(9)).fault is None
+            store.close()
+
+
+def test_what_can_be_made_again_is_done_without_when_it_cannot_be_had(root, monkeypatch):
+    _filled(root)
+    real = files.bring
+    monkeypatch.setattr(files, "bring", lambda folder, form, **more: real(folder, form, **more) if form.own else (_ for _ in ()).throw(
+        PermissionError(13, "held")))
+    with opened(root) as store:
+        assert store("write", "heart", add(7)).fault is None and store.get("SELECT count(*) FROM derived.sound") == [(0,)]
+        assert store.bring("measured", lambda derived: None, (1,)).fault.kind == "held"
+
+
+def test_the_journal_of_a_broken_library_survives_an_exchange_that_fails(root, monkeypatch):
+    _filled(root / "a")
+    with opened(root / "a") as store:
+        store("write", "heart", add(9, 300))
+        shutil.copytree(root / "a", root / "b", ignore=shutil.ignore_patterns("*-shm", "*.lock"))
+    (root / "b/library.db").write_bytes(os.urandom(40_000))
+    before = _state(root / "b")
+
+    def refused(new, path):
+        raise OSError(22, "no")
+
+    monkeypatch.setattr(files, "replace_durable", refused)
+    store = Asked(root / "b")
+    assert store("give_back", None).fault is not None
+    store.close()
+    assert _state(root / "b") == before
+
+
+def test_a_name_that_no_step_makes_is_refused(root):
+    assert _refused(root, library=LIBRARY._replace(own=("own", "lst"))).kind == "form"
+
+
+def test_a_big_transaction_that_is_taken_back_is_counted_each_time(root):
+    def piece(library):
+        library.execute("PRAGMA cache_size=-500")
+        add(1, 12_000)(library)
+        raise KeyError
+
+    with opened(root) as store:
+        counted = [0]
+        for _ in range(4):
+            assert store.bring("scan", piece, (1,)).fault.kind == "failed"
+            counted.append(store.store._brake.written["scan"])
+        assert all(after - before > 100 * KB for before, after in zip(counted, counted[1:]))
+
+
+@pytest.mark.skipif(os.name == "nt", reason="a name that is no text is Linux's alone")
+def test_a_folder_whose_name_is_no_text_has_copies_and_forms(root):
+    folder = Path(os.fsdecode(os.fsencode(str(root)) + b"/caf\xe9 %41"))
+    with opened(folder) as store:
+        store("write", "heart", add(1))
+        assert store("copy_now").fault is None
+    with opened(folder, NEXT) as store:
+        assert store.opened.form == 2
 
 
 # -- The listener's hand under a scan --------------------------------------------------------------------------------------
@@ -805,7 +1066,7 @@ def _under_a_scan(store: Asked, piece: int, pieces: int) -> list[float]:
 
     def scan() -> None:
         for n in range(pieces):
-            if store.store.write_and_wait("scan", add(n + 1, piece), songs=range(n * piece, n * piece + piece)).fault:
+            if store.bring("scan", add(n + 1, piece), songs=range(n * piece, n * piece + piece)).fault:
                 break
         over.set()
 

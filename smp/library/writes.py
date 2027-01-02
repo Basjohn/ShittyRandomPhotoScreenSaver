@@ -29,38 +29,42 @@ logger = get_logger(__name__)
 KB, MB = 1000, 1_000_000
 #: Everything may write this much without being asked about songs: one song alone touches whole pages of every order.
 FREE = 1 * MB
-HOUR_S, DAY_S = 3600.0, 86400.0
+DAY_S = 86400.0
 
 
 class Event(NamedTuple):
     """``song``: bytes for each song (or folder, or list) it is about, once a day however often that one comes again: a circle
-    raises nothing. ``size``: so many times the file, for what goes over all of it. ``hour``: bytes in an hour. ``hand``: the
-    listener's own; it is measured act by act and never held back, only the log speaks. ``flush``: on the disk when answered."""
+    raises nothing. ``size``: so many times the file, for what goes over all of it. ``day``: bytes in a day, against a circle that
+    gives its songs ever new names. ``hand``: the listener's own; it is never held back, and above its measure the log says so
+    once a day. ``flush``: on the disk when answered."""
     song: int = 0
     size: float = 0
-    hour: int = 0
+    day: int = 0
     hand: bool = False
     flush: bool = False
     file: str = "library"
 
 
+# Measured with the tables of Library_Store.md, 200,000 songs: a scan puts 22 kB a song into the journal in pieces of 500 and 37 in
+# pieces of ten, and up to as much again goes into the file. L4 measures it again with the real scanner.
 EVENTS = {
-    "scan": Event(song=32 * KB, hour=2000 * MB),
-    "moved": Event(song=32 * KB, hour=200 * MB),
-    "away": Event(song=32 * KB, hour=10 * MB),
-    "names": Event(song=32 * KB, hour=2000 * MB),
+    "scan": Event(song=100 * KB, day=16_000 * MB),
+    "moved": Event(song=100 * KB, day=4000 * MB),
+    "away": Event(song=100 * KB, day=100 * MB),
+    "shown": Event(song=100 * KB, day=16_000 * MB),
     "heart": Event(song=64 * KB, hand=True),
-    "played": Event(song=64 * KB, hand=True),
+    "played": Event(song=128 * KB, hand=True),
     "list": Event(song=64 * KB, hand=True, flush=True),
-    "edit": Event(song=64 * KB, hand=True, flush=True),
+    "edit": Event(song=300 * KB, hand=True, flush=True),
     "picture": Event(song=64 * KB, hand=True, flush=True),
-    "clear": Event(song=64 * KB, hand=True, flush=True),
-    "measured": Event(song=128 * KB, hour=500 * MB, file="derived"),
-    "lookup": Event(song=32 * KB, hour=100 * MB, file="derived"),
-    "cover": Event(song=16 * KB, hour=100 * MB, file="derived"),
-    "renew": Event(size=1, hand=True),
-    "copy": Event(size=2, hour=2000 * MB),
-    "rewrite": Event(size=3, hour=2000 * MB),
+    "clear": Event(song=100 * KB, hand=True, flush=True),
+    "measured": Event(song=128 * KB, day=8000 * MB, file="derived"),
+    "lookup": Event(song=32 * KB, day=500 * MB, file="derived"),
+    "cover": Event(song=32 * KB, day=1000 * MB, file="derived"),
+    "renew": Event(size=2, hand=True),
+    "kept": Event(size=1, hand=True),
+    "copy": Event(size=4),
+    "rewrite": Event(size=3),
 }
 
 
@@ -76,12 +80,12 @@ class Journal:
         self._open: FileIO | None = None
         self._owed: Counter[str] = Counter()            # pages in the journal that are not in the file yet, by event
         self.pages = 0                                  # how long it is
-        self.page, self._long = 4096, 0
+        self.page, self.torn = 4096, False
 
     def begin(self) -> None:
         """The connection is open. What an earlier end left in the journal is not counted again."""
         self._look()
-        self._seen, self._long = self.pages, self._length()
+        self._seen = self.pages
 
     @property
     def bytes(self) -> int:
@@ -90,13 +94,16 @@ class Journal:
     def shut(self, connection: sqlite3.Connection) -> None:
         """Both, in the order that the system wants."""
         for it in (self._open, connection) if os.name == "nt" else (connection, self._open):
-            if it is not None:
-                it.close()
+            try:
+                if it is not None:
+                    it.close()
+            except (OSError, sqlite3.Error):            # the drive is gone, and with it whatever there was to close
+                logger.warning("[LIBRARY] a file could not be closed")
 
     def _length(self) -> int:
         try:
             return os.path.getsize(self._file)
-        except FileNotFoundError:
+        except OSError:                                 # not there, or the drive does not answer: it goes by the pages alone
             return 0
 
     def _look(self, whole: bool = False) -> tuple[int, bytes]:
@@ -117,16 +124,19 @@ class Journal:
             self._seen, self._salt = 0, head[32:40]
         return struct.unpack("=I", done)[0], rest
 
-    def written(self, event: str) -> int:
-        """Bytes that went into the journal since the last look, each page with the line before it. A big transaction that was
-        taken back has written too: that shows in the journal's length."""
+    def written(self, event: str, kept: bool = True) -> int:
+        """Bytes that went into the journal since the last look, each page with the line before it. ``kept``: False for a
+        transaction that was taken back. A small one stayed in memory; a big one has written behind the last that counts, and
+        the next one writes over it: then ``torn`` asks for a cut."""
         self._look()
         new, began = max(0, self.pages - self._seen), not self._seen
         self._seen = self.pages
         if new:
             self._owed[event] += new
-        longer, self._long = self._length() - self._long, max(self._long, self._length())
-        return max(longer, new and new * (self.page + 24) + 32 * began)
+        bytes_ = new and new * (self.page + 24) + 32 * began
+        behind = self._length() - 32 - self.bytes
+        self.torn = not kept and behind > 0
+        return bytes_ + behind if self.torn else bytes_
 
     def cut(self, connection: sqlite3.Connection) -> dict[str, int]:
         """Puts the journal into the file and empties it, and says for which event how many bytes that were. A reader that is still
@@ -145,8 +155,24 @@ class Journal:
         parts = {event: bytes_ * part // owed for event, part in self._owed.items()} if owed else {}
         if not busy:
             self._owed.clear()
-            self._long = 0
+            self.torn = False
         return parts
+
+
+class _Day:
+    """What one event wrote since it began, and for which songs. Those of the day before count as well: their last pages go into
+    the file only now."""
+
+    def __init__(self, began: float, before: set[int]) -> None:
+        self.began, self.before, self.songs, self.bytes, self.said = began, before, set[int](), 0, False
+        self.known = len(before)
+
+    def add(self, bytes_: int, songs: Collection[Hashable]) -> None:
+        self.bytes += bytes_
+        for song in map(hash, songs):
+            if song not in self.songs:
+                self.songs.add(song)
+                self.known += song not in self.before
 
 
 class Brake:
@@ -154,43 +180,32 @@ class Brake:
 
     def __init__(self, size: Callable[[str], int], clock: Callable[[], float] = time.monotonic) -> None:
         self._size, self._clock, self._guard = size, clock, threading.Lock()
-        self._songs: dict[str, set[int]] = {}
-        self._since: dict[tuple[str, float], tuple[float, int]] = {}        # (event, span) -> when it began, bytes since
+        self._days: dict[str, _Day] = {}
         self.written: Counter[str] = Counter()
         self.stopped: set[str] = set()
-
-    def _in(self, name: str, span: float, bytes_: int) -> tuple[int, bool]:
-        """The bytes in this hour or day, and whether it has just begun."""
-        now = self._clock()
-        began, before = self._since.get((name, span), (now, 0))
-        new = now - began >= span or not before
-        self._since[name, span] = (now, bytes_) if new else (began, before + bytes_)
-        return self._since[name, span][1], new
 
     def charge(self, name: str, bytes_: int, songs: Collection[Hashable] = ()) -> bool:
         """Whether this was too much, for the first time. Work that nobody waits for is over then until the next start."""
         if not bytes_ and not songs:
             return False
-        event = EVENTS[name]
+        event, now = EVENTS[name], self._clock()
         with self._guard:
             self.written[name] += bytes_
-            if event.hand:
-                if songs and bytes_ > FREE + event.song * len(songs):
-                    logger.warning("[LIBRARY] %s wrote %s for %d songs at once: more than its row in EVENTS says", name, told(bytes_), len(songs))
+            day = self._days.get(name)
+            if day is None or now - day.began >= DAY_S:
+                day = self._days[name] = _Day(now, day.songs if day else set())
+            day.add(bytes_, songs)
+            most = FREE + event.song * day.known + int(event.size * self._size(event.file) if event.size else 0)
+            most = min(most, event.day or most)
+            if day.said or name in self.stopped or day.bytes <= most:
                 return False
-            hour, _ = self._in(name, HOUR_S, bytes_)
-            day, new = self._in(name, DAY_S, bytes_)
-            known = self._songs.setdefault(name, set())
-            if new:
-                known.clear()
-            known.update(map(hash, songs))
-            most = FREE + event.song * len(known) + int(event.size * self._size(event.file) if event.size else 0)
-            if name in self.stopped or day <= most and hour <= event.hour:
-                return False
-            self.stopped.add(name)
-        logger.warning("[LIBRARY] %s stops until the next start: it wrote %s today for %d songs, where %s are right, and %s this hour, "
-                       "where %s are. Since the start: %s", name, told(day), len(known), told(most), told(hour), told(event.hour), self.summary())
-        return True
+            day.said = True
+            if not event.hand:
+                self.stopped.add(name)
+        logger.warning("[LIBRARY] %s %s: it wrote %s today for %d songs, where %s are right. Since the start: %s", name,
+                       "goes on, for the listener does it" if event.hand else "stops until the next start", told(day.bytes), day.known,
+                       told(most), self.summary())
+        return not event.hand
 
     def summary(self) -> str:
         return ", ".join(f"{name} {told(bytes_)}" for name, bytes_ in self.written.most_common()) or "nothing"
