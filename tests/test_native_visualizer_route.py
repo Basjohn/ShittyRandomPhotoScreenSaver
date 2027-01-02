@@ -864,7 +864,7 @@ def test_an_update_waiting_for_the_framebuffer_is_redone_at_the_windows_synchron
     identity = _identity("spectrum")
     presentation = route_world.presentation
     calls = _wired(route, bridge, identity, lambda: presentation)
-    route._window_metrics(presentation)             # the native item made (the route's prepare at attach)
+    route._content_of("spectrum")                    # the native item made (the route's prepare at attach)
     composite = core.made[0].composite
     composite.pixels = None
     bridge.snapshots = [_snapshot(presentation, 1)]
@@ -878,9 +878,37 @@ def test_an_update_waiting_for_the_framebuffer_is_redone_at_the_windows_synchron
     assert _places(core)                                                            # shown (it fades in: late)
 
 
-def test_a_resize_is_carded_again_at_rest_once_the_item_has_read_the_new_framebuffer(route_world):
-    # M3 case 2: the window resized while nothing new is published. The card stays shown (no fade-out for a resize);
-    # once the native item's synchronisation read the new framebuffer, the retained frame is carded and placed for it.
+class _FrameEdge:
+    """A stand-in for the window's polish: ``frame`` is the next frame's edge."""
+
+    made: list = []
+
+    def __init__(self, _host, begins) -> None:
+        self.begins, self.asked = begins, False
+        self.made.append(self)
+
+    def polish(self) -> None:
+        self.asked = True
+
+    def frame(self) -> None:
+        if self.asked:
+            self.asked = False
+            self.begins()
+
+    def deleteLater(self) -> None:
+        pass
+
+
+@pytest.mark.parametrize("told", ((1920, 1080), (1919, 1080)), ids=("as foreseen", "a pixel less"))
+def test_a_resized_windows_very_next_frame_has_its_card_and_what_the_item_then_reads_wins(route_world, monkeypatch, told):
+    # M3 case 2: the window resized while nothing new is published. The card stays shown (no fade-out for a resize) and
+    # the retained frame is carded and placed for the coming size before that frame, not after it. Once it has rendered
+    # the item's own reading is compared: the same asks for no further frame, another one is carded.
+    from rendering.quick.visualizer import frame_edge
+
+    monkeypatch.setattr(frame_edge, "FrameEdge", _FrameEdge)
+    _FrameEdge.made = []
+    vars(route_world.window).update(effectiveDevicePixelRatio=lambda: 1.5, isVisible=lambda: False)
     route, core = route_world.make()
     bridge = _Bridge()
     identity = _identity("spectrum")
@@ -893,15 +921,28 @@ def test_a_resize_is_carded_again_at_rest_once_the_item_has_read_the_new_framebu
     route_world.size.update(width=1280, height=720)
     current["presentation"] = _route_presentation((1280.0, 720.0), 1.5, outer_origin=(201.0, 300.0))
     composite.pixels = None                          # stale: the item has not synchronised since the resize
+    route_world.window.afterRendering.emit()          # what the first frame was still looked at for
+    calls.clear()
     mark = len(core.log)
     assert _sync(route, bridge, identity, current["presentation"]) is False
-    assert not route.failed and _hides(core) == []
-    composite.pixels = (1920, 1080)
-    route_world.window.afterSynchronizing.emit()
+    assert not route.failed and _hides(core) == [] and not _places_after(core, mark)
+    assert route_world.window.afterSynchronizing.slots == []                           # it waits for no frame
+    _FrameEdge.made[0].frame()
     assert calls == [1] and route.published == 1                                      # no new revision published
     cards = [entry[1][0] for entry in core.log[mark:] if entry[0] == "present_raw"]
     assert cards and cards[-1]["item_from_window"] != first_card["item_from_window"]   # the new window's map
-    assert any(entry[0] == "place" for entry in core.log[mark:])
+    assert len(_places_after(core, mark)) == 1
+    composite.pixels, mark = told, len(core.log)
+    route_world.window.afterRendering.emit()
+    assert calls == [1, 1] and not route.failed
+    if told == (1920, 1080):
+        assert core.log[mark:] == []                  # nothing sent and no frame asked for
+    else:
+        assert len(_places_after(core, mark)) == 1
+
+
+def _places_after(core, mark: int) -> list:
+    return [entry for entry in core.log[mark:] if entry[0] == "place"]
 
 
 def test_the_cores_failed_build_fades_the_card_out_once_and_back_in_when_it_draws(route_world, caplog):

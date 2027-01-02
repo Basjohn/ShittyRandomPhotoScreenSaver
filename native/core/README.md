@@ -124,8 +124,11 @@ playbook](../../Docs/Guides/Native_Port_Playbook.md)'s traps.
     Oscilloscope (N5.1, D12 "As built: Oscilloscope") are on it too.
   - Python faces: `rendering/native/mode.py` (`NativeMode`), `rendering/native/spectrum.py`; a composite item hides
     and shows by a fade (`fade_ms`) and reports its window's framebuffer from Qt's own swapchain or redirect target
-    (`window_pixels`), as its own synchronisation read it on the render thread: nothing before it, nothing while the
-    window has been resized since (the route waits on the window's `afterSynchronizing`).
+    (`window_pixels`), as its own synchronisation read it on the render thread: nothing before it (the route waits on
+    the window's `afterSynchronizing`), nothing while the window has been resized since. For that the route asks at
+    the edge of the coming frame (Qt's polish, `rendering/quick/visualizer/frame_edge.py`) which pixels it will have
+    (`composite.coming_window_pixels`: Windows' client area; elsewhere Qt's size times its ratio, up to a pixel off),
+    so the first frame of the new size has its card; what the item then reads wins.
   - `vulkan_context.*`: D6, the process's Vulkan instance and one device per window, given to Qt Quick; since N3.8 the
     device's second queue of Qt's graphics family and its job service, stopped first by the device's destruction.
     In the product (`vulkan_keep_window_devices`, called by `rendering/quick/bootstrap.py`) a closed window's device

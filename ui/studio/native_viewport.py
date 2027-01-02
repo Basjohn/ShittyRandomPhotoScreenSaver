@@ -77,13 +77,14 @@ class StudioVisualizerRoute(NativeVisualizerRoute):
         return super().admission_flags(logical) | FLAG_PRESENT_FRAME | FLAG_SOURCE_CURRENT
 
     def window_pixels(self, mode_id: str) -> tuple[int, int] | None:
-        """The window's framebuffer as ``mode_id``'s native item read it at its last synchronisation (the pixels the
-        route counts the card in); None before its first, or with no native item yet."""
+        """The pixels the route counts the card in: the window's framebuffer as ``mode_id``'s native item read it at its
+        last synchronisation, at the edge of a resized window's frame those that frame will have. None before the
+        item's first, or with no native item yet."""
         content = self._contents.get(_content_kind(str(mode_id)))
         if content is None:
             return None
         try:
-            return content.composite.window_pixels()
+            return self._window_metrics(None, str(mode_id))[1] if self._at_frame else content.composite.window_pixels()
         except Exception:
             return None
 
@@ -169,6 +170,7 @@ class NativeStudioViewport(QQuickItem):
         self._confirmed = False
         self._error = ""
         self._detached = False
+        self._placing = False           # inside ``place``: its parts are no place of their own
         self.reoffers = 0               # window frames that re-offered a published frame the core had not drawn yet
         #: The window's framebuffer as the native item last read it (None before): the shell puts the viewport on
         #: its whole pixels (``ui.studio.surface.whole_pixel_frame``).
@@ -246,6 +248,20 @@ class NativeStudioViewport(QQuickItem):
         from ui.studio.adapter import fill_extent
         return fill_extent(base, width / height)
 
+    def place(self, x: float, y: float, width: float, height: float) -> None:
+        """The viewport's rect in its slot, in one: synced once with all of it. Each part alone is a place the route
+        cannot draw at when the window's size changed with it (the new pixels' ratio with the old position is no whole
+        pixel), which counted as a failure and faded the scene."""
+        self._placing = True
+        try:
+            self.setX(x)
+            self.setY(y)
+            self.setWidth(width)
+            self.setHeight(height)
+        finally:
+            self._placing = False
+        self._geometry_changed()
+
     def fit_slot(self, width: float, height: float) -> tuple[float, float] | None:
         self._slot_size = (float(width), float(height))
         extent = self._presented_extent()
@@ -292,6 +308,8 @@ class NativeStudioViewport(QQuickItem):
 
     @Slot()
     def _geometry_changed(self) -> None:
+        if self._placing:
+            return
         QQuickItem.update(self)
         self._sync()
 
@@ -302,8 +320,9 @@ class NativeStudioViewport(QQuickItem):
             return
         pixels = self._route.window_pixels(self._mode_id)
         if pixels is not None and pixels != self.framebuffer:
-            # The route counts the card in these pixels: a framebuffer the shell's fit did not predict (its rounding
-            # is the host's own) is refitted first, and a viewport that moved for it is synced by that move.
+            # The route counts the card in these pixels: a framebuffer the shell's fit did not predict (a window's own
+            # pixels are no whole number of logical ones) is refitted first, and a viewport that moved for it is synced
+            # by that move.
             self.framebuffer = pixels
             placed = (self.x(), self.y(), self.width(), self.height())
             self.framebufferChanged.emit()

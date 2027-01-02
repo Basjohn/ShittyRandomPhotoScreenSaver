@@ -12,7 +12,6 @@ signal contract to the controller:
 """
 from __future__ import annotations
 
-import math
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +21,7 @@ from PySide6.QtQml import QQmlComponent, QQmlEngine
 from PySide6.QtQuick import QQuickItem, QQuickWindow
 
 from core.logging.logger import get_logger
+from rendering.native.composite import reckoned_window_pixels
 from ui.widget_screen import window_screen
 
 logger = get_logger(__name__)
@@ -56,16 +56,13 @@ def _cut_fading_out_at_quit() -> None:
 
 def window_framebuffer_ratio(logical_size: tuple[float, float], dpr: float) -> tuple[float, float]:
     """The ratio the native route counts a window's device pixels with, per axis: its framebuffer over its logical
-    size (``rendering.native.composite.window_pixel_ratio``), never the device pixel ratio itself. Qt sizes the
-    framebuffer as the logical size times the ratio, rounded half up (``QSize * qreal``), so a window whose logical
-    size times the ratio is not whole has a framebuffer ratio of its own: 805 logical rows at 150 % are 1208 pixels,
-    1208 / 805 = 1.50062 (the operator's Studio, 30 Nov)."""
+    size (``rendering.native.composite.window_pixel_ratio``), never the device pixel ratio itself, the framebuffer as
+    Qt reckons it (``reckoned_window_pixels``): a window whose logical size times the ratio is not whole has a
+    framebuffer ratio of its own: 805 logical rows at 150 % are 1208 pixels, 1208 / 805 = 1.50062 (the operator's
+    Studio, 30 Nov)."""
     dpr = float(dpr) if dpr and dpr > 0.0 else 1.0
-    ratios = []
-    for logical in logical_size:
-        logical = float(logical)
-        ratios.append(math.floor(logical * dpr + 0.5) / logical if logical > 0.0 else dpr)
-    return ratios[0], ratios[1]
+    pixels = reckoned_window_pixels(logical_size, dpr)
+    return tuple(have / float(logical) if logical > 0.0 else dpr for have, logical in zip(pixels, logical_size))
 
 
 def _window_ratio(window: QQuickWindow, framebuffer: tuple[int, int] | None = None) -> tuple[float, float]:
@@ -265,10 +262,7 @@ class StudioShellHost(EditorShellHost):
             x, y, width, height = whole_pixel_frame((origin.x(), origin.y()), (slot.width(), slot.height()),
                                                     viewport.fit_slot(slot.width(), slot.height()),
                                                     _window_ratio(window, viewport.framebuffer))
-            viewport.setX(x)
-            viewport.setY(y)
-            viewport.setWidth(width)
-            viewport.setHeight(height)
+            viewport.place(x, y, width, height)
             slot.setProperty("frameX", x)
             slot.setProperty("frameY", y)
             slot.setProperty("frameWidth", width)
